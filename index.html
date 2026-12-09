@@ -347,7 +347,15 @@ const lvl=p=>Math.min(4,Math.floor(p/100)+1);
 const win=k=>S.stats[k].wd===today()?S.stats[k].win:0;
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const late=m=>{if(!m.due||isDone(m))return false;const[h,mm]=m.due.split(':').map(Number);return nowMin()>h*60+mm};
-function heat(){let h=openM().filter(late).length;['str','car'].forEach(k=>{if(dn(today())-dn(S.stats[k].last)>=2)h++});return Math.min(6,h)}
+/* Real-life pacing: about 3 workouts a week takes Level 2 in ~1 month, Level 3 in ~3 months, Level 4 in ~8-9 months. */
+const NEED={str:[12,30,60],car:[12,30,60],foc:[16,40,80]},CAP={str:1,car:1,foc:4},GRACE={str:7,car:5},DROP={str:1,car:1.5};
+const per=(k,pts)=>{const L=lvl(pts);return L>=4?0:100/NEED[k][L-1]};
+const recent=k=>(S.slog||[]).filter(x=>x.k===k&&dn(x.d)>=dn(today())-6).length;
+const left=k=>{const st=S.stats[k],L=lvl(st.pts);return L>=4?0:Math.max(1,Math.ceil((L*100-st.pts)/per(k,st.pts)-1e-9))};
+const doneIn=k=>{const st=S.stats[k],L=lvl(st.pts);return L>=4?0:Math.min(NEED[k][L-1]-1,Math.floor((st.pts-(L-1)*100)/per(k,st.pts)+1e-9))};
+function gainStat(k,sessions){const st=S.stats[k],L=lvl(st.pts),q=Math.floor(st.pts/25),roll=recent(k)>=3;let g=0;for(let i=0;i<sessions;i++){const x=per(k,st.pts)*(roll?1.25:1);st.pts=Math.min(400,st.pts+x);g+=x}
+st.last=today();st.dec=0;S.slog=(S.slog||[]).concat(Array.from({length:sessions},()=>({k,d:today()}))).slice(-300);return{L,L2:lvl(st.pts),tier:Math.floor(st.pts/25)>q,roll,pct:Math.round(g)}}
+function heat(){let h=openM().filter(late).length;['str','car'].forEach(k=>{if(dn(today())-dn(S.stats[k].last)>GRACE[k])h++});return Math.min(6,h)}
 const pot=m=>m.reward>0?' · pays ~'+money(m.reward):'';
 /* ---------- real money from a PayPal activity file (stays on this phone) ---------- */
 function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
@@ -395,8 +403,8 @@ const prio=(a,b)=>({story:0,optional:1,side:2}[a.kind]-{story:0,optional:1,side:
 function text(c,from,kind,body,mid){S.texts.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),c,from,kind,body,mid:mid||null,t:Date.now(),read:false,rep:null});S.texts=S.texts.slice(0,40)}
 
 function tick(){const t=today(),tn=dn(t);if(S.day===t)return false;
-['str','car'].forEach(k=>{const st=S.stats[k],L=lvl(st.pts);const missed=Math.max(0,(tn-1)-dn(st.last)-1);const add=missed-(st.dec||0);
-if(add>0){st.pts=Math.max(0,st.pts-12*add);st.dec=missed;const L2=lvl(st.pts),n=STAT[k].n;
+['str','car'].forEach(k=>{const st=S.stats[k],L=lvl(st.pts);const missed=Math.max(0,(tn-1)-dn(st.last)-GRACE[k]);const add=missed-(st.dec||0);
+if(add>0){st.pts=Math.max(0,st.pts-DROP[k]*add);st.dec=missed;const L2=lvl(st.pts),n=STAT[k].n;
 text('C','Coach','coach',L2<L?`You skipped the gym. ${n} dropped to Level ${L2}.`:`${n} is slipping. ${missed} day${missed>1?'s':''} without training.`,null)}});
 if(S.day!==null||!S.texts.length){
 text('C','Coach','coach','Gym is open. Strength and Cardio windows are open today.',null);{const c0=chal(),d0=CH.find(z=>z.id===c0.id);text('C','Coach','coach',`Daily challenge: ${d0.t}. +${d0.rp} RP.`,null)}
@@ -409,13 +417,14 @@ function target(){const w=S.wp;if(!w)return null;if(w.t==='m'){const m=mById(w.i
 
 function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=today();S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today(),g:m.goal||''});S.log=S.log.slice(0,400);
 let mins=0;if(S.active&&S.active.id===id){mins=(Date.now()-S.active.start)/60000;S.active=null;
-if(mins>=10){const st=S.stats.foc,w=win('foc'),add=Math.min(100-w,Math.round(mins/25*50));if(add>0){st.win=w+add;st.wd=today();st.pts=Math.min(400,st.pts+add*.24);st.last=today()}}}
+{const st=S.stats.foc,w=win('foc'),used=Math.round(w/100*CAP.foc),blocks=Math.min(CAP.foc-used,mins>=15&&mins<25?1:Math.floor(mins/25));if(blocks>0){st.win=Math.round((used+blocks)/CAP.foc*100);st.wd=today();const fr=gainStat('foc',blocks);if(fr.L2>fr.L)setTimeout(()=>levelUp('foc',fr.L2),4400)}}}
 const gain=RPK[m.kind]||80;addRP(gain);bumpStreak();const ch=chalCheck('mission',{kind:m.kind,mins});if(ch)addRP(ch);
 const bonus=Math.random()<.22?[50,75,100,150][Math.floor(Math.random()*4)]:0;if(bonus)addRP(bonus);
 if(S.wp&&S.wp.t==='m'&&S.wp.id===id)S.wp=null;if(S.pick===id)S.pick=null;M.sel=null;commit();passed(m,{mins,gain,bonus,ch})}
-function train(k,label){const st=S.stats[k],w=win(k);if(w>=100){help(`${STAT[k].n} window is full. It recharges tomorrow.`);return}
-const add=Math.min(50,100-w),L=lvl(st.pts);st.win=w+add;st.wd=today();st.pts=Math.min(400,st.pts+add*.24);st.last=today();st.dec=0;addRP(80);const chw=chalCheck('train',{k});if(chw){addRP(chw);setTimeout(()=>help(`Daily challenge done. +${chw} RP.`),3600)}commit();if(rankQ)setTimeout(showRank,600);
-const L2=lvl(st.pts);const lb=label.replace('Log ','');help(L2>L?`${STAT[k].n} increased. Level ${L2}. +80 RP`:`${lb[0].toUpperCase()+lb.slice(1)} logged. +80 RP. ${STAT[k].n} window ${st.win}%.`)}
+function train(k,label){const st=S.stats[k],w=win(k);if(w>=100){help(k==='foc'?'4 focus blocks today. That is the max that counts. Rest up.':`${STAT[k].n} already counted today. Muscles grow on rest days.`);return}
+const used=Math.round(w/100*CAP[k]);st.win=Math.round((used+1)/CAP[k]*100);st.wd=today();const r=gainStat(k,1);addRP(80);const chw=chalCheck('train',{k});if(chw){addRP(chw);setTimeout(()=>help(`Daily challenge done. +${chw} RP.`),3600)}commit();
+if(r.L2>r.L){levelUp(k,r.L2)}else{const lb=label.replace('Log ','');help(`${lb[0].toUpperCase()+lb.slice(1)} logged. ${STAT[k].n} +${r.pct}%${r.roll?' (on a roll)':''}. ${left(k)} more to Level ${r.L+1}. +80 RP`);if(r.tier)setTimeout(()=>sfx('cash'),250)}
+if(rankQ)setTimeout(showRank,r.L2>r.L?3600:600)}
 
 const RPK={story:150,optional:100,side:60};
 /* ---------- goals: life, year, month, week ---------- */
@@ -496,6 +505,8 @@ p.innerHTML=`<div class="pband"><div class="ptitle">Mission passed</div><div cla
 <div class="pstats">${x.mins>=1?`<div><span>Time</span><b>${fmtDur(x.mins*60000)}</b></div>`:''}<div><span>RP</span><b style="color:#9fd4ff">+${x.gain||0}</b></div><div><span>Streak</span><b style="color:#ffb04a">${sk.n} day${sk.n===1?'':'s'}</b></div></div>
 ${x.bonus?`<div class="pbonus">Bonus +${x.bonus} RP</div>`:''}${x.ch?`<div class="pbonus" style="color:var(--green)">Daily challenge +${x.ch} RP</div>`:''}${m.reward>0?`<div class="ppot">Could pay up to ${money(m.reward)}</div>`:''}</div>`;
 p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>{p.hidden=true;if(rankQ)showRank()},4200)}
+function levelUp(k,L){sfx('rank');const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle" style="background-image:linear-gradient(90deg,#fff,${STAT[k].hex})">${STAT[k].n} up</div><div class="pstats"><div><span>New level</span><b style="font-size:44px;color:${STAT[k].hex}">${L}</b></div></div><div class="psub">${L<4?`Next level takes about ${NEED[k][L-1]} more ${k==='foc'?'focus blocks':'workouts'}.`:'Max level. Keep it.'}</div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3400);
+text('C','Coach','coach',L===2?`${STAT[k].n} Level 2. About a month of showing up. This is where it starts to show.`:L===3?`${STAT[k].n} Level 3. Months of work. Most people never get here.`:`${STAT[k].n} Level 4. Max. Now you maintain.`,null);saveLocal()}
 function showRank(){const r=rankQ;if(!r)return;rankQ=0;sfx('rank');const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle" style="background-image:linear-gradient(90deg,#7fc6ff,#3da5ff,#b45cff)">Rank up</div><div class="pstats"><div><span>New rank</span><b style="font-size:44px;color:#9fd4ff">${r}</b></div></div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
 
 /* ---------- world map ---------- */
@@ -750,10 +761,10 @@ return `<div class="ph-clock">${clock(d)}</div><div class="ph-date">${d.toLocale
 <div class="apps">${APPS.map(x=>`<button class="appi" data-act="app" data-app="${x.id}"><span class="ai" style="background:${x.bg}">${ic(x.ic,28)}${x.id==='texts'&&un?`<i class="dot">${un}</i>`:''}</span>${x.n}</button>`).join('')}</div>`}
 if(a==='texts')return head('Texts')+(S.texts.length?S.texts.map(x=>`<div class="tx"><span class="pin ${x.kind}">${esc(x.c)}</span><div><div class="tn"><b>${esc(x.from)}</b><span>${ago(x.t)}</span></div><p>${esc(x.body)}</p>${x.rep?`<p class="me">${esc(x.rep)}</p>`:`<div class="chips">${x.mid?`<button data-act="reply" data-id="${x.id}" data-r="0">On my way</button>`:`<button data-act="reply" data-id="${x.id}" data-r="2">Bet</button>`}<button data-act="reply" data-id="${x.id}" data-r="1">Later</button></div>`}</div></div>`).join(''):'<p class="note">No texts yet.</p>');
 if(a==='fitness')return head('Fitness')+['str','car','foc'].map(k=>{const st=S.stats[k],L=lvl(st.pts),w=win(k),gap=dn(today())-dn(st.last);const into=Math.round(st.pts%100);
-const status=w>=100?'Window full, recharges tomorrow':`Today's window ${w}%`;
+const used=Math.round(w/100*CAP[k]),status=k==='foc'?`${used}/4 focus blocks today`:(w>=100?'Done today':'Not done today'),roll=recent(k)>=3;
 return `<div class="fit">${ring(k)}<div><div class="fn"><b>${STAT[k].n}</b><span style="color:${STAT[k].hex}">Level ${L}</span></div><div class="pips">${[1,2,3,4].map(i=>`<i class="${i<=L?'on':''}" style="--c:${STAT[k].hex}"></i>`).join('')}</div>
-<div class="fs">${L<4?`${into}% to Level ${L+1}`:'Max level'} · ${status}${k==='foc'?' · never drops':''}</div>${k!=='foc'&&gap>=2?`<p class="warn">${gap} days since you trained. Losing ${STAT[k].n} daily.</p>`:''}
-<div class="fb">${STAT[k].acts.map(l=>`<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}</button>`).join('')}</div></div></div>`}).join('')+`<p class="note" style="margin-top:12px">Each log fills half the ring. A full ring is the day's limit. Skip Strength or Cardio two days running and the level starts dropping.</p>`;
+<div class="fs">${L<4?`${doneIn(k)}/${NEED[k][L-1]} ${k==='foc'?'blocks':'workouts'} to Level ${L+1}`:'Max level'} · ${status}${roll?' · <b style="color:#ffb04a">On a roll +25%</b>':''}${k==='foc'?' · never drops':''}</div>${k!=='foc'&&gap>GRACE[k]?`<p class="warn">${gap} days off. ${STAT[k].n} is slipping a little each day.</p>`:k!=='foc'&&gap>=GRACE[k]-2&&gap>1?`<p class="warn">${gap} days off. ${STAT[k].n} starts slipping after ${GRACE[k]}.</p>`:''}
+<div class="fb">${STAT[k].acts.map(l=>`<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}</button>`).join('')}</div></div></div>`}).join('')+`<p class="note" style="margin-top:12px">Paced like real life. With about 3 workouts a week, Level 2 takes about a month, Level 3 about 3 months, and Level 4 about 8 to 9 months. One workout per stat counts per day, and focus counts up to four 25-minute blocks. Train 3 or more times in a week and every workout counts 25% more. Strength starts slipping after 7 days off and Cardio after 5. Your real body holds on longer, but this keeps you honest.</p>`;
 if(a==='missions'){if(P.edit)return mform();const tm=S.missions.filter(m=>m.daily),oo=S.missions.filter(m=>!m.daily&&!m.done),dn_=S.missions.filter(m=>!m.daily&&m.done);
 return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h4>Every day</h4>${tm.map(mrow).join('')||'<p class="note">None yet.</p>'}<h4>One-time</h4>${oo.map(mrow).join('')||'<p class="note">None open.</p>'}${dn_.length?`<h4>Finished</h4>${dn_.map(mrow).join('')}`:''}<p class="note" style="margin-top:12px">Tap a mission to edit it.</p>`}
 if(a==='wallet')return head('Wallet')+walletHTML();
