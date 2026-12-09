@@ -1,6 +1,6 @@
 // Network first so updates show right away; falls back to the cached copy offline.
 // Only the app itself, fonts and the map library are cached (not map tiles).
-const C='story-mode-v12';
+const C='story-mode-v13';
 const SHELL=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 const OK=u=>u.origin===location.origin||/fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)||u.hostname==='cdn.jsdelivr.net'||u.hostname.endsWith('smplappteam.workers.dev');
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(SHELL)));self.skipWaiting()});
