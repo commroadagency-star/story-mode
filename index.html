@@ -170,6 +170,7 @@ button{cursor:pointer}
 .mdot{display:block;width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .mdot.story{background:var(--pink)}.mdot.optional{background:#120d18;border-color:var(--pink)}.mdot.side{background:var(--purple)}.mdot.home{background:var(--teal)}.mdot.gym{background:var(--blue)}
 .maplibregl-ctrl-attrib{font-size:11px}
+.mplace{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;color:#0b0f1e;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.6)}
 @media(min-width:720px){#vitals{width:230px}#obj{bottom:calc(var(--sb) + 30px);width:min(520px,calc(100% - 520px))}#mini{width:230px}.frame{height:156px}#feed{top:calc(var(--st) + 100px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -370,7 +371,7 @@ function placeName(k){const g=geo();if(k==='home')return'Home';if(k==='gym'&&g.g
 function hideL(l){const id=l.id.toLowerCase();return l.type==='circle'||l.type==='heatmap'||l.type==='hillshade'||(l.type==='symbol'&&/poi|housenumber|aerodrome|airport|transit|shield|oneway|station|mountain|peak/.test(id))||(l.type==='line'&&/boundary|admin|path|footway|cycle|pedestrian|steps|track|bridleway|ferry|cable/.test(id))}
 function recolor(l){const id=l.id.toLowerCase(),t=l.type,p=l.paint=l.paint||{};
 if(t==='background')p['background-color']='#161c30';
-else if(t==='fill'){p['fill-outline-color']='rgba(0,0,0,0)';p['fill-color']=/water|ocean|lake|river|reservoir/.test(id)?'#0f4d6a':/park|wood|grass|forest|landcover|pitch|garden|cemetery|golf|meadow|scrub|farm|vegetation/.test(id)?'#1b4436':/building/.test(id)?'#252e4a':/aeroway|airport|runway/.test(id)?'#1f2742':/sand|beach/.test(id)?'#2a2a3a':'#1a2138'}
+else if(t==='fill'){p['fill-outline-color']='rgba(0,0,0,0)';p['fill-color']=/water|ocean|lake|river|reservoir/.test(id)?'#13658c':/park|wood|grass|forest|landcover|pitch|garden|cemetery|golf|meadow|scrub|farm|vegetation/.test(id)?'#23603f':/building/.test(id)?'#252e4a':/aeroway|airport|runway/.test(id)?'#1f2742':/sand|beach/.test(id)?'#2a2a3a':'#1a2138'}
 else if(t==='fill-extrusion'){p['fill-extrusion-color']='#2c3658';p['fill-extrusion-opacity']=.92}
 else if(t==='line'){p['line-color']=/water|river|stream|canal|ditch|drain/.test(id)?'#0f4d6a':/casing|outline/.test(id)?'#0d111c':/rail|transit|subway/.test(id)?'#363b58':/motorway|trunk/.test(id)?'#8a96c6':/primary|secondary/.test(id)?'#5d6a99':'#3c4668'}
 else if(t==='symbol'){p['text-color']='#e8ebf7';p['text-halo-color']='#0b0f1e';p['text-halo-width']=1.4}}
@@ -399,6 +400,7 @@ function placeMe(){if(!G.pos)return;[['mini','meMini'],['big','meBig']].forEach(
 function mkBtn(html,data){const b=document.createElement('button');b.className='mk';b.innerHTML=html;Object.keys(data).forEach(k=>b.dataset[k]=data[k]);return b}
 function miniMarkers(){if(!G.mini)return;G.mk.mini.forEach(x=>x.remove());G.mk.mini=[];const g=geo();
 const add=(ll,cls)=>{const d=document.createElement('span');d.className='mdot '+cls;G.mk.mini.push(new maplibregl.Marker({element:d}).setLngLat(ll).addTo(G.mini))};
+const c=here();G.places.forEach(p=>{if((!g.gym||p.id!==g.gym.id)&&dist(p.ll,c)<2500){const d=document.createElement('span');d.className='mplace';d.style.background=CATS[p.cat].c;d.innerHTML=ic(CATS[p.cat].ic,10);G.mk.mini.push(new maplibregl.Marker({element:d}).setLngLat(p.ll).addTo(G.mini))}});
 if(g.home)add(g.home,'home');if(g.gym)add(g.gym.ll,'gym');openM().forEach(m=>{const ll=placeLL(m.place);if(ll)add(ll,m.kind)})}
 function bigMarkers(){if(!G.big)return;G.mk.big.forEach(x=>x.remove());G.mk.big=[];const g=geo();
 const add=(ll,el,off)=>G.mk.big.push(new maplibregl.Marker({element:el,offset:off||[0,0]}).setLngLat(ll).addTo(G.big));
@@ -409,15 +411,20 @@ const groups={};openM().sort(prio).forEach(m=>{const ll=placeLL(m.place);if(!ll)
 Object.values(groups).forEach(gr=>gr.ms.forEach((m,i)=>{const a=(-90+i*60)*Math.PI/180;add(gr.ll,mkBtn(pinHTML(m),{act:'sel',t:'m',id:m.id}),[Math.round(Math.cos(a)*36),Math.round(Math.sin(a)*36)])}))}
 
 /* places from OpenStreetMap */
+const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
+let placesErr=false;
+async function overpass(q){for(const url of OVERPASS){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);
+try{const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements))return j}catch(e){clearTimeout(tm)}}throw new Error('overpass')}
 async function loadPlaces(force){const c=here();let cache=null;try{cache=JSON.parse(localStorage.getItem('sm-places')||'null')}catch(e){}
-if(!force&&cache&&cache.items&&dist(cache.c,c)<2000&&Date.now()-cache.t<7*864e5){G.places=cache.items;placesChanged();return}
-if(loadingPlaces)return;loadingPlaces=true;if(M.open)renderMap();
+if(!force&&cache&&cache.items&&cache.items.length&&dist(cache.c,c)<2000&&Date.now()-cache.t<7*864e5){G.places=cache.items;placesErr=false;placesChanged();return}
+if(loadingPlaces)return;loadingPlaces=true;placesErr=false;if(M.open)renderMap();
 const a=`(around:5000,${c[1].toFixed(5)},${c[0].toFixed(5)});`;const q=`[out:json][timeout:25];(${Object.values(CATS).map(v=>v.q+a).join('')});out center tags;`;
-try{const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q)});if(!r.ok)throw new Error('overpass');const j=await r.json();const all=[];
+try{const j=await overpass(q);const all=[];
 (j.elements||[]).forEach(e=>{const t=e.tags||{},cat=catOf(t);const ll=e.lat!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null;if(cat&&ll)all.push({id:e.type[0]+e.id,cat,name:String(t.name||t.brand||CATS[cat].n).slice(0,60),ll})});
 const out=[];Object.keys(CATS).forEach(k=>out.push(...all.filter(p=>p.cat===k).sort((x,y)=>dist(x.ll,c)-dist(y.ll,c)).slice(0,k==='gym'?25:15)));
-G.places=out;try{localStorage.setItem('sm-places',JSON.stringify({c,t:Date.now(),items:out}))}catch(e){}}
-catch(e){if(cache&&cache.items)G.places=cache.items;help("Couldn't load nearby places. Try again with better signal.")}
+G.places=out;if(out.length)try{localStorage.setItem('sm-places',JSON.stringify({c,t:Date.now(),items:out}))}catch(e){}
+if(!out.length)help('No places found near here.')}
+catch(e){placesErr=true;if(cache&&cache.items)G.places=cache.items;help("Couldn't load nearby places. Tap Retry on the map.")}
 finally{loadingPlaces=false;placesChanged()}}
 function placesChanged(){updateRoute();renderHUD();if(M.open)renderMap()}
 
@@ -431,13 +438,13 @@ if(t&&t.ll){const k=t.ll.join();if(dist(G.pos,t.ll)<70&&G.arrived!==k){G.arrived
 updateRoute();renderMiniLabels()}
 function bootGeo(){if(!REAL)return;try{const c=JSON.parse(localStorage.getItem('sm-places')||'null');if(c&&c.items)G.places=c.items}catch(e){}
 try{navigator.permissions.query({name:'geolocation'}).then(r=>{if(r.state==='granted')startGPS();else renderMiniLabels()}).catch(()=>{})}catch(e){}
-if(geo().home&&!G.places.length)loadPlaces();renderAll()}
+if(!G.places.length)loadPlaces();renderAll()}
 
 /* views */
 function realMini(){if(!G.miniInit){G.miniInit=true;const fr=$('#mini .frame');const d=document.createElement('span');d.id='minimap';fr.appendChild(d);$('#minisvg').hidden=true;
 makeMap(d,{zoom:15.4,pitch:50}).then(m=>{G.mini=m;miniMarkers();placeMe();m.on('load',()=>{miniMarkers();placeMe()})}).catch(()=>{d.remove();$('#minisvg').hidden=false;REAL=false;renderAll()})}
 miniMarkers();updateRoute();renderMiniLabels()}
-function realMap(){const box=$('.mapbox');if(!G.bigInit){G.bigInit=true;const d=document.createElement('div');d.id='bigmap';box.appendChild(d);box.classList.add('real');$('#bigsvg').hidden=true;$('#pins').hidden=true;
+function realMap(){const box=$('.mapbox');if(!G.places.length&&!loadingPlaces&&!placesErr)loadPlaces();if(!G.bigInit){G.bigInit=true;const d=document.createElement('div');d.id='bigmap';box.appendChild(d);box.classList.add('real');$('#bigsvg').hidden=true;$('#pins').hidden=true;
 const rc=document.createElement('button');rc.className='recenter';rc.dataset.act='recenter';rc.textContent='Find me';box.appendChild(rc);
 makeMap(d,{zoom:13.6,interactive:true,attr:true}).then(m=>{G.big=m;bigMarkers();placeMe();m.on('load',()=>{bigMarkers();placeMe()})}).catch(()=>{d.remove();rc.remove();box.classList.remove('real');$('#bigsvg').hidden=false;$('#pins').hidden=false;REAL=false;renderAll()})}
 else if(G.big){G.big.resize();bigMarkers();placeMe()}
@@ -450,7 +457,7 @@ return `<h3>Missions</h3>${rows||'<p class="note">All done. Free roam.</p>'}
 <h3 style="margin-top:18px">Your spots</h3>
 <button class="lrow" data-act="${g.home?'sel':'sethome'}" data-t="p" data-id="home">${placePin('home')}<span><b>Home</b><span class="s">${g.home?'Set. Tap to see it.':"Not set. Tap here while you're home."}</span></span></button>
 <button class="lrow" data-act="sel" data-t="p" data-id="gym">${placePin('gym')}<span><b>${esc(g.gym?g.gym.name:'Your gym')}</b><span class="s">${g.gym?'Your gym. Log workouts here.':'Not set. Tap a blue gym pin, then Make this my gym.'}</span></span></button>
-<h3 style="margin-top:18px">Nearby</h3>${near||`<p class="note">${loadingPlaces?'Loading places near you…':'Turn on GPS to load places near you.'}</p>`}
+<h3 style="margin-top:18px">Nearby</h3>${loadingPlaces?'<p class="note">Loading places near you…</p>':''}${placesErr?`<p class="note">Couldn't reach the places server.</p><div class="fb"><button data-act="reloadplaces">Retry</button></div>`:''}${near}${!loadingPlaces&&!placesErr&&!near?`<p class="note">No places loaded yet.</p><div class="fb"><button data-act="reloadplaces">Load places</button></div>`:''}${near?`<div class="fb" style="margin-top:8px"><button data-act="reloadplaces">Refresh places around me</button></div>`:''}
 <h3 style="margin-top:18px">Key</h3><div class="key"><div><span class="pin story">A</span>Story mission</div><div><span class="pin optional">A</span>Optional</div><div><span class="pin side">A</span>Side activity</div>${kp('#2fe0d0','house','Yours')}${kp('#3da5ff','dumbbell','Gym, gas, car wash')}${kp('#ff8a3d','scissors','Barber, clothes')}${kp('#57e389','bank','Banks')}${kp('#eef0f7','bag','Shops')}${kp('#9b5cff','run','Parks')}</div>
 <p class="note" style="margin-top:12px">Map © OpenFreeMap © OpenMapTiles. Data © OpenStreetMap contributors.</p>`}
 function realSheet(sh,sel){const g=geo();
@@ -561,6 +568,7 @@ else if(a==='import'){const box=$('#impcode');P.imp=box?box.value.trim():'';let 
 if(!d||d.v!==1||!d.stats||!Array.isArray(d.missions)){help("That save code doesn't work.");return}
 if(!P.impArm){P.impArm=true;renderPhone();return}S=d;S.ts=Date.now();P.impArm=false;P.imp='';P.code='';tick();P.app='home';commit();help('Save loaded.')}
 else if(a==='gps'){startGPS()}
+else if(a==='reloadplaces'){loadPlaces(true)}
 else if(a==='sethome'){if(!G.pos){startGPS();help('Finding you. Try again in a few seconds.');return}geo().home=G.pos.slice();M.sel={t:'p',id:'home'};commit();help('Home set.');if(!G.places.length)loadPlaces()}
 else if(a==='setgym'){const p=G.places.find(x=>x.id===id);if(!p)return;geo().gym={id:p.id,name:p.name,ll:p.ll};M.sel={t:'p',id:'gym'};commit();help(p.name+' is your gym now.')}
 else if(a==='recenter'){if(!G.pos){startGPS();help('Finding you.');return}if(G.big)G.big.flyTo({center:G.pos,zoom:15})}
