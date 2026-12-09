@@ -1,0 +1,446 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f1e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Story Mode">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Story Mode</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game HUD for one person's real day
+   IDEA the open-world game screen: vitals top-left, cash and stars top-right, minimap bottom-left, texts, a phone
+   PICTURE full-bleed skyline at the real time of day, with the HUD and minimap over it
+   COLOUR night navy, hot pink for route and health, teal stamina, purple focus, green cash
+   TYPE Barlow Condensed for HUD figures and banners + Barlow for text
+   LAYOUT game corners at every width; the map and phone open as overlays */
+:root{color-scheme:dark;--ink:#fff;--dim:#b8bed6;--pink:#ff3d9a;--teal:#2fe0d0;--purple:#9b5cff;--green:#57e389;--orange:#ff8a3d;--blue:#3da5ff;--glass:rgba(9,10,22,.76);--edge:rgba(255,255,255,.15);--night:#0b0f1e;--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:max(16px,env(safe-area-inset-left,0px));--sr:max(16px,env(safe-area-inset-right,0px))}
+html,body{height:100%}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--night);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+#app{position:relative;height:100%;overflow:hidden}
+#scene{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;z-index:5}
+#vitals{top:calc(var(--st) + 16px);left:var(--sl);width:min(44vw,200px);display:grid;gap:8px}
+.vit{display:grid;grid-template-columns:18px 1fr;gap:7px;align-items:center;filter:drop-shadow(0 1px 2px rgba(0,0,0,.7))}
+.bar{position:relative;height:7px;border-radius:4px;background:rgba(6,6,14,.55);box-shadow:0 0 0 1px rgba(255,255,255,.14);overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;transition:width .6s}
+.bar b{position:absolute;top:0;bottom:0;width:2px;background:rgba(6,6,14,.85)}
+#money{top:calc(var(--st) + 10px);right:var(--sr);text-align:right}
+.cash{font:700 30px/1 'Barlow Condensed',sans-serif;color:var(--green);text-shadow:0 2px 6px rgba(0,0,0,.7);white-space:nowrap}
+.stars{display:flex;gap:2px;justify-content:flex-end;margin-top:6px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.8))}
+#help{z-index:25;top:calc(var(--st) + 76px);left:var(--sl);max-width:min(300px,calc(100% - 32px));padding:10px 14px;background:var(--glass);border-radius:10px;font-size:15px;border:1px solid var(--edge)}
+#feed{top:calc(var(--st) + 118px);right:var(--sr);width:min(340px,calc(100% - 32px));display:grid;gap:8px}
+.card{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:10px 12px;background:var(--glass);border:1px solid var(--edge);border-radius:14px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:slide .35s ease-out;text-align:left}
+.card .tn{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--dim)}
+.card .tn b{color:#fff;font-size:15px}
+.card p{margin:2px 0 8px;font-size:15px;line-height:1.3}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--edge);background:rgba(255,255,255,.08);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:600;min-height:34px}
+.chips button:first-child{background:var(--pink);border-color:var(--pink);color:#14091a}
+@keyframes slide{from{transform:translateX(30px);opacity:0}to{transform:none;opacity:1}}
+#obj{left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 200px);width:min(560px,calc(100% - 32px));text-align:center;font:600 18px/1.3 Barlow,sans-serif;text-shadow:0 1px 3px #000,0 0 14px rgba(0,0,0,.9)}
+#obj em{font-style:normal;color:var(--pink)}
+#mini{left:var(--sl);bottom:calc(var(--sb) + 16px);width:min(46vw,190px);padding:0;border:0;background:none;text-align:left;display:grid;gap:4px}
+.mlabel,.mcomp{font:700 15px/1 'Barlow Condensed',sans-serif;letter-spacing:.02em;text-shadow:0 1px 3px #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mcomp{color:var(--dim)}
+.frame{display:block;position:relative;height:128px;border-radius:14px;overflow:hidden;border:2px solid rgba(255,255,255,.2);background:#141a2c;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.frame svg{position:absolute;inset:0;width:100%;height:100%}
+#phoneBtn{right:var(--sr);bottom:calc(var(--sb) + 16px);width:60px;height:60px;border-radius:50%;background:var(--glass);border:1px solid var(--edge);display:grid;place-items:center;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.badge{position:absolute;top:-2px;right:-2px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--pink);color:#14091a;font:800 14px/22px 'Barlow Condensed',sans-serif}
+.pin{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font:800 18px/1 'Barlow Condensed',sans-serif;border:2px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,.55);flex:none;position:relative}
+.pin.story{background:var(--pink);color:#140b18}
+.pin.optional{background:#120d18;color:var(--pink);border-color:var(--pink)}
+.pin.side{background:var(--purple);color:#fff}
+.pin.coach{background:var(--blue);color:#06121f}
+.pin.place{color:#0b0f1e}
+.pin .hg{position:absolute;right:-7px;top:-7px;width:18px;height:18px;border-radius:50%;background:#fff;color:#111;display:grid;place-items:center}
+.card .pin{width:36px;height:36px}
+#mapv{position:absolute;inset:0;z-index:15;background:#070a14;display:grid;grid-template-rows:auto 1fr;padding-top:var(--st)}
+.mhead{display:flex;align-items:center;gap:12px;padding:12px var(--sr) 12px var(--sl)}
+.mhead h2{margin:0;font:800 30px/1 'Barlow Condensed',sans-serif;letter-spacing:.01em;flex:1}
+.mhead .cash{font-size:24px}
+.xbtn{border:1px solid var(--edge);background:rgba(255,255,255,.08);border-radius:999px;padding:8px 16px;font-weight:600;min-height:40px}
+.mgrid{display:grid;gap:18px;grid-template-columns:minmax(0,1fr);overflow-y:auto;padding:0 var(--sr) calc(var(--sb) + 220px) var(--sl);align-content:start}
+@media(min-width:720px){.mgrid{grid-template-columns:minmax(0,1.35fr) minmax(240px,1fr);padding-bottom:calc(var(--sb) + 24px)}}
+.mapbox{position:relative;aspect-ratio:1;width:100%;max-width:min(100%,calc(100svh - 120px));border-radius:16px;overflow:hidden;background:#141a2c;border:1px solid var(--edge)}
+.mapbox svg{position:absolute;inset:0;width:100%;height:100%}
+.blip{position:absolute;transform:translate(-50%,-50%);padding:7px;border:0;background:none}
+.blip.sel .pin{outline:3px solid #fff;outline-offset:3px}
+#legend h3{margin:4px 0 8px;font:700 20px/1 'Barlow Condensed',sans-serif;color:var(--dim)}
+.lrow{display:flex;align-items:center;gap:12px;width:100%;padding:8px 6px;border:0;border-bottom:1px solid rgba(255,255,255,.08);background:none;text-align:left}
+.lrow b{display:block;font-weight:600}
+.lrow span.s{display:block;font-size:14px;color:var(--dim)}
+.key{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:8px 12px;font-size:14px;color:var(--dim)}
+.key div{display:flex;align-items:center;gap:8px}
+.key .pin{width:24px;height:24px;font-size:14px}
+#sheet{position:absolute;left:var(--sl);right:var(--sr);bottom:calc(var(--sb) + 16px);max-width:520px;margin:0 auto;background:#121628;border:1px solid var(--edge);border-radius:18px;padding:16px;box-shadow:0 -10px 40px rgba(0,0,0,.6);z-index:2}
+.sh{display:flex;gap:12px;align-items:center}
+.sh .pin{width:40px;height:40px;font-size:21px}
+.sh b{display:block;font-size:19px;line-height:1.2}
+.sh span.s{font-size:14px;color:var(--dim)}
+.sh .xbtn{margin-left:auto;padding:6px 12px}
+.shm{display:flex;gap:16px;align-items:center;margin:12px 0;font-size:15px;color:var(--dim);flex-wrap:wrap}
+.rew{font:700 26px/1 'Barlow Condensed',sans-serif;color:var(--green)}
+.late{color:#ff6b6b;font-weight:600}
+.fb{display:flex;gap:8px;flex-wrap:wrap}
+.fb button{flex:1 1 auto;min-height:44px;border-radius:12px;border:1px solid var(--edge);background:rgba(255,255,255,.08);font-weight:600;padding:8px 14px}
+.fb button.pri{background:var(--pink);border-color:var(--pink);color:#14091a}
+.fb button:disabled{opacity:.45;cursor:default}
+#scrim{position:absolute;inset:0;z-index:18;background:rgba(0,0,0,.35);border:0;padding:0}
+#phone{position:absolute;z-index:20;right:var(--sr);bottom:calc(var(--sb) + 16px);width:min(350px,calc(100% - 32px));height:min(680px,calc(100% - 32px - var(--st) - var(--sb)));border-radius:42px;background:#050508;padding:9px;box-shadow:0 0 0 2px #2b2b36,0 24px 70px rgba(0,0,0,.7);animation:rise .28s ease-out}
+@keyframes rise{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.screen{height:100%;border-radius:34px;overflow:hidden;display:flex;flex-direction:column;background:linear-gradient(170deg,#24164f 0%,#6d2390 42%,#ff4f8b 78%,#ff9a4a 100%)}
+.screen.appmode{background:#0e1122}
+.status{display:flex;justify-content:space-between;align-items:center;padding:14px 24px 4px;font:600 14px Barlow,sans-serif}
+.status span:last-child{display:flex;gap:6px;align-items:center}
+.pbody{flex:1;overflow-y:auto;padding:6px 16px 12px;overscroll-behavior:contain}
+.homebar{height:26px;display:grid;place-items:center}
+.homebar button{width:130px;height:26px;border:0;padding:0;background:none;display:grid;place-items:center}
+.homebar button::after{content:"";width:120px;height:5px;border-radius:3px;background:#fff;opacity:.85}
+.ph-clock{font:700 72px/1 'Barlow Condensed',sans-serif;text-align:center;margin-top:18px;letter-spacing:-.01em}
+.ph-date{text-align:center;font-weight:600;font-size:16px}
+.ph-rem{margin:16px auto 22px;width:fit-content;max-width:100%;padding:8px 14px;border-radius:999px;background:rgba(0,0,0,.3);font-size:14px;text-align:center}
+.apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px 8px}
+.appi{border:0;background:none;padding:0;display:grid;justify-items:center;gap:6px;font-size:14px;font-weight:600;text-shadow:0 1px 2px rgba(0,0,0,.5)}
+.ai{position:relative;width:62px;height:62px;border-radius:50%;display:grid;place-items:center;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.35),inset 0 2px 0 rgba(255,255,255,.25)}
+.ai .dot{position:absolute;top:-3px;right:-3px;min-width:22px;height:22px;border-radius:11px;background:#ff3b30;font:700 13px/22px Barlow,sans-serif;font-style:normal;padding:0 5px}
+.ah{display:flex;align-items:center;gap:8px;margin:2px 0 12px;position:sticky;top:-6px;background:#0e1122;padding:6px 0;z-index:1}
+.ah b{font:800 26px/1 'Barlow Condensed',sans-serif;flex:1}
+.back,.add{border:0;background:none;color:var(--pink);font-weight:600;padding:8px 4px;min-height:40px}
+.pbody h4{margin:14px 0 6px;font-size:14px;color:var(--dim);font-weight:600}
+.mrow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.mrow .mt{flex:1;border:0;background:none;padding:0;text-align:left}
+.mrow .mt b{display:block;font-weight:600;font-size:15px;line-height:1.25}
+.mrow .mt span{font-size:13px;color:var(--dim)}
+.mrow .ok{border:1px solid var(--pink);background:none;color:var(--pink);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;min-height:36px}
+.mrow.done{opacity:.5}
+.fit{display:grid;grid-template-columns:58px 1fr;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.fn{display:flex;justify-content:space-between;align-items:baseline}
+.fn b{font:800 22px/1 'Barlow Condensed',sans-serif}
+.fn span{font:700 18px/1 'Barlow Condensed',sans-serif}
+.pips{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:7px 0 6px}
+.pips i{height:6px;border-radius:3px;background:rgba(255,255,255,.14)}
+.pips i.on{background:var(--c)}
+.fs{font-size:13px;color:var(--dim);margin-bottom:8px}
+.warn{margin:0 0 8px;font-size:13px;color:#ff8a8a;font-weight:600}
+.fit .fb button{font-size:14px;min-height:40px;padding:6px 10px}
+.tx{display:grid;grid-template-columns:36px 1fr;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.tx .pin{width:36px;height:36px}
+.tx .tn{display:flex;justify-content:space-between;font-size:13px;color:var(--dim)}
+.tx .tn b{color:#fff;font-size:15px}
+.tx p{margin:4px 0 8px;font-size:15px;line-height:1.3;background:#1d2138;border-radius:4px 14px 14px 14px;padding:8px 11px;width:fit-content;max-width:100%}
+.tx .me{margin-left:auto;background:var(--pink);color:#14091a;border-radius:14px 4px 14px 14px;font-weight:600}
+.wcash{font:800 54px/1 'Barlow Condensed',sans-serif;color:var(--green);margin-top:6px}
+.wl{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
+.wl span:last-child{color:var(--green);font-weight:700;white-space:nowrap}
+.wl small{display:block;color:var(--dim);font-size:13px}
+.mf{display:grid;gap:10px}
+.mf label{display:grid;gap:4px;font-size:14px;color:var(--dim)}
+.mf input,.mf select{font-size:16px;color:#fff;background:#1a1e34;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;min-height:44px;width:100%}
+.mf .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mf .ck{display:flex;gap:8px;align-items:center;color:#fff;font-size:15px}
+.mf .ck input{width:20px;min-height:20px;height:20px}
+.note{font-size:14px;color:var(--dim);line-height:1.45}
+.note li{margin-bottom:6px}
+.code{display:block;width:100%;min-height:84px;margin:8px 0;font:13px/1.35 ui-monospace,Menlo,monospace;color:#fff;background:#1a1e34;border:1px solid rgba(255,255,255,.2);border-radius:10px;padding:10px;resize:vertical;overflow-wrap:anywhere}
+#pass{position:absolute;inset:0;z-index:30;display:grid;place-items:center;background:rgba(0,0,0,.45);border:0;padding:0;width:100%}
+.pband{width:100%;padding:26px 16px;text-align:center;background:linear-gradient(90deg,transparent,rgba(8,6,18,.88) 18%,rgba(8,6,18,.88) 82%,transparent);animation:pop .4s ease-out}
+.ptitle{font:italic 800 clamp(44px,12vw,76px)/1 'Barlow Condensed',sans-serif;background:linear-gradient(90deg,#ff9a4a,#ff3d9a 55%,#b45cff);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:-.01em;padding:0 .1em}
+.psub{font-weight:600;font-size:17px;margin-top:8px}
+.pcash{font:700 34px/1 'Barlow Condensed',sans-serif;color:var(--green);margin-top:10px}
+@keyframes pop{from{transform:scaleY(.2);opacity:0}to{transform:none;opacity:1}}
+@media(min-width:720px){#vitals{width:230px}#obj{bottom:calc(var(--sb) + 30px);width:min(520px,calc(100% - 520px))}#mini{width:230px}.frame{height:156px}#feed{top:calc(var(--st) + 100px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <svg id="scene" viewBox="0 0 400 800" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <div class="hud" id="vitals" aria-label="Stats"></div>
+  <div class="hud" id="money"></div>
+  <div class="hud" id="help" role="status" hidden></div>
+  <div class="hud" id="feed" aria-live="polite"></div>
+  <div class="hud" id="obj"></div>
+  <button class="hud" id="mini" data-act="map" aria-label="Open map"><span class="mlabel" id="mlabel"></span><span class="frame"><svg id="minisvg" preserveAspectRatio="xMidYMid slice"></svg></span><span class="mcomp" id="mcomp"></span></button>
+  <button class="hud" id="phoneBtn" data-act="phone" aria-label="Open phone"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><rect x="6.5" y="2" width="11" height="20" rx="2.6" fill="none" stroke="#fff" stroke-width="2"/><path d="M10.5 18.6h3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg><span class="badge" id="badge" hidden></span></button>
+  <section id="mapv" hidden>
+    <header class="mhead"><h2>Map</h2><span class="cash" id="mcash"></span><button class="xbtn" data-act="closemap">Close</button></header>
+    <div class="mgrid"><div><div class="mapbox"><svg id="bigsvg" viewBox="0 0 600 600" aria-hidden="true"></svg><div id="pins"></div></div></div><aside id="legend"></aside></div>
+    <div id="sheet" hidden></div>
+  </section>
+  <button id="scrim" data-act="closephone" aria-label="Close phone" hidden></button>
+  <div id="phone" hidden><div class="screen" id="screen"><div class="status"><span id="ptime"></span><span><svg width="18" height="12" viewBox="0 0 18 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" fill="#fff"/><rect x="5" y="5" width="3" height="7" fill="#fff"/><rect x="10" y="2" width="3" height="10" fill="#fff"/><rect x="15" y="0" width="3" height="12" fill="#fff" opacity=".4"/></svg><svg width="26" height="12" viewBox="0 0 26 12" aria-hidden="true"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="#fff" opacity=".6"/><rect x="2" y="2" width="15" height="8" rx="1.5" fill="#fff"/><rect x="23.5" y="4" width="2" height="4" rx="1" fill="#fff" opacity=".6"/></svg></span></div><div class="pbody" id="pbody"></div><div class="homebar"><button data-act="phonehome" aria-label="Phone home screen"></button></div></div></div>
+  <button id="pass" data-act="passclose" hidden aria-label="Dismiss"></button>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=(d=new Date())=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const dn=s=>{const[y,m,d]=String(s).split('-').map(Number);return Math.round(Date.UTC(y,m-1,d)/864e5)};
+const money=n=>'$'+Math.round(n).toLocaleString('en-US');
+const fmtT=t=>{if(!t)return'';const[h,m]=t.split(':').map(Number);return((h%12)||12)+':'+pad(m)+(h<12?' AM':' PM')};
+const clock=d=>((d.getHours()%12)||12)+':'+pad(d.getMinutes());
+const rng=s=>()=>(s=s*16807%2147483647,(s-1)/2147483646);
+
+const I={
+heart:'<path fill="currentColor" d="M12 20.5s-7.6-4.6-9.4-9.3C1.4 8 3.4 4.8 6.8 4.8c2.1 0 3.6 1.2 5.2 3 1.6-1.8 3.1-3 5.2-3 3.4 0 5.4 3.2 4.2 6.4-1.8 4.7-9.4 9.3-9.4 9.3z"/>',
+bolt:'<path fill="currentColor" d="M13.5 2 4.5 13.5h6L9.5 22l9-11.5h-6z"/>',
+eye:'<path fill="currentColor" fill-rule="evenodd" d="M12 5c-5.2 0-9 4.3-10.5 7C3 14.7 6.8 19 12 19s9-4.3 10.5-7C21 9.3 17.2 5 12 5zm0 3.2a3.8 3.8 0 1 1 0 7.6 3.8 3.8 0 0 1 0-7.6z"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/>',
+star:'<path fill="currentColor" stroke="rgba(0,0,0,.5)" stroke-width="1" d="M12 2.6l2.8 6 6.5.7-4.8 4.5 1.3 6.5L12 17l-5.8 3.3 1.3-6.5L2.7 9.3l6.5-.7z"/>',
+house:'<path fill="currentColor" d="M3 11.2 12 3.8l9 7.4V20a1 1 0 0 1-1 1h-5.2v-5.6H9.2V21H4a1 1 0 0 1-1-1z"/>',
+dumbbell:'<path fill="currentColor" d="M1.5 10.2h2V8h3.2v8H3.5v-2.2h-2zM22.5 10.2h-2V8h-3.2v8h3.2v-2.2h2zM7.6 10.8h8.8v2.4H7.6z"/>',
+run:'<g fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M6 21l3.4-5.6 3.2 2.4V22M8 10.5l3-2.7h3.6l2.2 3.7H20M12.6 15.6l1.4-5.4"/></g><circle cx="14.5" cy="4.2" r="2" fill="currentColor"/>',
+bag:'<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M5 8h14l-1.2 13H6.2z"/><path d="M9 10V7a3 3 0 0 1 6 0v3"/></g>',
+chat:'<path fill="currentColor" d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/>',
+pulse:'<path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M2 12h4.5l2.5-6 4 12 2.6-6H22"/>',
+target:'<g fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></g><circle cx="12" cy="12" r="1.6" fill="currentColor"/>',
+cash:'<g fill="none" stroke="currentColor" stroke-width="2.2"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/></g>',
+pin:'<path fill="currentColor" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.6a2.6 2.6 0 1 1 0-5.2 2.6 2.6 0 0 1 0 5.2z"/>',
+gear:'<g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3.4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></g>',
+hg:'<path fill="currentColor" d="M6 2h12v2h-1.2c0 3.3-2 5.2-3.6 6v.1c1.6.8 3.6 2.7 3.6 6V20H18v2H6v-2h1.2v-3.9c0-3.3 2-5.2 3.6-6V10C9.2 9.2 7.2 7.3 7.2 4H6zm3.2 2c0 2.4 1.5 3.9 2.8 4.6 1.3-.7 2.8-2.2 2.8-4.6z"/>'};
+const ic=(n,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${I[n]}</svg>`;
+
+const STAT={str:{n:'Strength',hex:'#ff3d9a',ic:'heart',acts:['Log lift']},car:{n:'Cardio',hex:'#2fe0d0',ic:'bolt',acts:['Log run','Log boxing']},foc:{n:'Focus',hex:'#9b5cff',ic:'eye',acts:['Log focus block']}};
+const PLACES={home:{n:'Home',x:240,y:360,c:'#2fe0d0',ic:'house',d:'Your safehouse. Teal is your own stuff.'},gym:{n:'Gym',x:420,y:240,c:'#3da5ff',ic:'dumbbell',d:'Lift for Strength, hit the bag for Cardio.',acts:[['str','Log lift'],['car','Log boxing']]},park:{n:'Park',x:120,y:180,c:'#9b5cff',ic:'run',d:'Running loop. Builds Cardio.',acts:[['car','Log run']]},store:{n:'Store',x:480,y:420,c:'#eef0f7',ic:'bag',d:'Shops and errands.'}};
+const KIND={story:'Story mission',optional:'Optional mission',side:'Side activity',coach:'Coach'};
+const LINES={m1:"Need today's post up before you hit the gym.",m2:"Got a hot take today? Film the debate.",m3:"Chat's asking if you're going live.",m4:"Rise and grind. Shower, get dressed, get moving."};
+const APPS=[{id:'texts',n:'Texts',ic:'chat',bg:'linear-gradient(160deg,#3ee08f,#12a36a)'},{id:'missions',n:'Missions',ic:'target',bg:'linear-gradient(160deg,#ff5fae,#d81b74)'},{id:'fitness',n:'Fitness',ic:'pulse',bg:'linear-gradient(160deg,#a875ff,#6a2fd6)'},{id:'wallet',n:'Wallet',ic:'cash',bg:'linear-gradient(160deg,#4fe07a,#1c8f48)'},{id:'map',n:'Map',ic:'pin',bg:'linear-gradient(160deg,#4cb6ff,#1e6fd6)'},{id:'settings',n:'Settings',ic:'gear',bg:'linear-gradient(160deg,#8a90a8,#4a4f66)'}];
+
+function newGame(){const t=ymd();return{v:1,ts:0,day:null,cash:0,
+stats:{str:{pts:100,win:0,wd:'',last:t,dec:0},car:{pts:100,win:0,wd:'',last:t,dec:0},foc:{pts:50,win:0,wd:'',last:t,dec:0}},
+missions:[
+{id:'m1',c:'D',from:'DraftParty',title:"Post today's DraftParty video",kind:'story',reward:750,place:'home',daily:true,due:'14:00',done:''},
+{id:'m2',c:'N',from:'NSY',title:'Drop an NSY debate video',kind:'story',reward:500,place:'home',daily:true,due:'',done:''},
+{id:'m3',c:'T',from:'Twitch',title:'Go live on Twitch',kind:'optional',reward:400,place:'home',daily:true,due:'',done:''},
+{id:'m4',c:'M',from:'Morning routine',title:'Shower and get ready',kind:'side',reward:150,place:'home',daily:true,due:'',done:''},
+{id:'m5',c:'R',from:'You',title:'Get a bed frame',kind:'optional',reward:1000,place:'store',daily:false,due:'',done:''}],
+texts:[],log:[],wp:null}}
+
+const KEY='storymode-save-v1';
+let S=null;
+try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.v===1)S=j}catch(e){}
+if(!S)S=newGame();
+const P={open:false,app:'home',edit:null,delArm:false,resetArm:false,impArm:false,code:'',imp:''};
+const M={open:false,sel:null};
+let ref=null,synced=false,writing=null,again=false,shown=new Set(),dismissed=new Set();
+
+const saveLocal=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+function remote(){if(!ref||!synced)return;if(writing){again=true;return}
+writing=ref.set({state:JSON.parse(JSON.stringify(S))}).catch(()=>{}).finally(()=>{writing=null;if(again){again=false;remote()}})}
+function commit(){S.ts=Date.now();saveLocal();remote();renderAll()}
+
+const today=()=>ymd();
+const isDone=m=>m.daily?m.done===today():!!m.done;
+const openM=()=>S.missions.filter(m=>!isDone(m));
+const mById=id=>S.missions.find(m=>m.id===id);
+const lvl=p=>Math.min(4,Math.floor(p/100)+1);
+const win=k=>S.stats[k].wd===today()?S.stats[k].win:0;
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const late=m=>{if(!m.due||isDone(m))return false;const[h,mm]=m.due.split(':').map(Number);return nowMin()>h*60+mm};
+function heat(){let h=openM().filter(late).length;['str','car'].forEach(k=>{if(dn(today())-dn(S.stats[k].last)>=2)h++});return Math.min(6,h)}
+const prio=(a,b)=>({story:0,optional:1,side:2}[a.kind]-{story:0,optional:1,side:2}[b.kind])||((a.due||'99')<(b.due||'99')?-1:1);
+
+function text(c,from,kind,body,mid){S.texts.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),c,from,kind,body,mid:mid||null,t:Date.now(),read:false,rep:null});S.texts=S.texts.slice(0,40)}
+
+function tick(){const t=today(),tn=dn(t);if(S.day===t)return false;
+['str','car'].forEach(k=>{const st=S.stats[k],L=lvl(st.pts);const missed=Math.max(0,(tn-1)-dn(st.last)-1);const add=missed-(st.dec||0);
+if(add>0){st.pts=Math.max(0,st.pts-12*add);st.dec=missed;const L2=lvl(st.pts),n=STAT[k].n;
+text('C','Coach','coach',L2<L?`You skipped the gym. ${n} dropped to Level ${L2}.`:`${n} is slipping. ${missed} day${missed>1?'s':''} without training.`,null)}});
+if(S.day!==null||!S.texts.length){
+text('C','Coach','coach','Gym is open. Strength and Cardio windows are open today.',null);
+S.missions.filter(m=>m.daily&&!isDone(m)&&m.kind!=='side').sort(prio).reverse().forEach(m=>text(m.c,m.from,m.kind,LINES[m.id]||`${m.title}${m.due?' by '+fmtT(m.due):''}. Let's go.`,m.id));
+const mr=S.missions.find(m=>m.id==='m4'&&!isDone(m));if(mr)text(mr.c,mr.from,'side',LINES.m4,mr.id)}
+S.day=t;saveLocal();return true}
+
+function setWP(t,id){S.wp={t,id};commit();help(t==='m'?'Waypoint set. Follow the pink line.':'Waypoint set to '+PLACES[id].n+'.')}
+function target(){const w=S.wp;if(!w)return null;if(w.t==='m'){const m=mById(w.id);if(!m||isDone(m))return null;return{...PLACES[m.place],key:m.place,label:m.title}}return PLACES[w.id]?{...PLACES[w.id],key:w.id,label:PLACES[w.id].n}:null}
+
+function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=m.daily?today():today();S.cash+=Number(m.reward)||0;S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today()});S.log=S.log.slice(0,40);
+if(S.wp&&S.wp.t==='m'&&S.wp.id===id)S.wp=null;M.sel=null;commit();passed(m)}
+function train(k,label){const st=S.stats[k],w=win(k);if(w>=100){help(`${STAT[k].n} window is full. It recharges tomorrow.`);return}
+const add=Math.min(50,100-w),L=lvl(st.pts);st.win=w+add;st.wd=today();st.pts=Math.min(400,st.pts+add*.24);st.last=today();st.dec=0;commit();
+const L2=lvl(st.pts);const lb=label.replace('Log ','');help(L2>L?`${STAT[k].n} increased. Level ${L2}.`:`${lb[0].toUpperCase()+lb.slice(1)} logged. ${STAT[k].n} window ${st.win}%.`)}
+
+let helpT;function help(msg){const h=$('#help');h.textContent=msg;h.hidden=false;clearTimeout(helpT);helpT=setTimeout(()=>h.hidden=true,3400)}
+let passT;function passed(m){const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle">Mission passed</div><div class="psub">${esc(m.title)}</div><div class="pcash">+${money(m.reward||0)}</div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
+
+/* ---------- world map ---------- */
+let BASE='';
+function base(){if(BASE)return BASE;const r=rng(7);let s='<rect width="600" height="600" fill="#141a2c"/>';
+for(let i=0;i<10;i++)for(let j=0;j<10;j++){const v=r();const park=(j===2&&(i===1||i===2))||(j===3&&i===1);const f=park?'#1c4a3a':v<.5?'#1f2740':'#252e49';s+=`<rect x="${i*60+6}" y="${j*60+6}" width="48" height="48" rx="3" fill="${f}"/>`}
+s+='<path d="M-10 96C120 70 200 150 330 124S520 52 610 82" fill="none" stroke="#0f5a74" stroke-width="22"/>';
+for(let k=1;k<10;k++){const major=k%3===0,c=major?'#4a5680':'#323b5a',w=major?7:4;s+=`<path d="M${k*60} 0V600M0 ${k*60}H600" stroke="${c}" stroke-width="${w}"/>`}
+s+='<path d="M0 570L600 150" stroke="#5c6a9c" stroke-width="11"/><path d="M0 570L600 150" stroke="#7d8bbf" stroke-width="1.5" stroke-dasharray="10 12"/>';
+return BASE=s}
+function routeD(t){const h=PLACES.home;return `M${h.x} ${h.y}H${t.x}V${t.y}`}
+function bearing(t){const h=PLACES.home,a=Math.atan2(t.x-h.x,h.y-t.y)*180/Math.PI;return['N','NE','E','SE','S','SW','W','NW'][Math.round(((a+360)%360)/45)%8]}
+function playerSVG(rot,s=1){const h=PLACES.home;return `<g transform="translate(${h.x} ${h.y}) scale(${s}) rotate(${rot})"><circle r="15" fill="#0b0e18" stroke="#fff" stroke-width="2.5"/><path d="M0-9L7.5 7.5 0 3-7.5 7.5z" fill="#fff"/></g>`}
+function layout(){const out=[];Object.keys(PLACES).forEach(k=>{const p=PLACES[k],ms=openM().filter(m=>m.place===k).sort(prio);
+if(k==='home'){const items=[{t:'p',id:k},...ms.map(m=>({t:'m',id:m.id,m}))],n=items.length;items.forEach((it,i)=>{const a=(-135+i*360/n)*Math.PI/180;out.push({...it,x:p.x+Math.cos(a)*50,y:p.y+Math.sin(a)*50})})}
+else{out.push({t:'p',id:k,x:p.x,y:p.y});ms.forEach((m,i)=>{const a=(-90+i*72)*Math.PI/180;out.push({t:'m',id:m.id,m,x:p.x+Math.cos(a)*46,y:p.y+Math.sin(a)*46})})}});return out}
+const pinHTML=(m,hg=true)=>`<span class="pin ${m.kind}">${esc(m.c)}${hg&&m.due?`<span class="hg">${ic('hg',12)}</span>`:''}</span>`;
+const placePin=k=>`<span class="pin place" style="background:${PLACES[k].c}">${ic(PLACES[k].ic,18)}</span>`;
+const kc={story:'#ff3d9a',optional:'#120d18',side:'#9b5cff'};
+
+function renderMini(){const t=target(),h=PLACES.home;const cx=t?(h.x+t.x)/2:h.x,cy=t?(h.y+t.y)/2:h.y;const vw=Math.max(300,t?Math.abs(t.x-h.x)+140:0),vh=vw*.7;
+let s=base();if(t)s+=`<path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="16" opacity=".3" stroke-linejoin="round"/><path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="7" stroke-linejoin="round"/>`;
+layout().forEach(b=>{if(b.t==='p')s+=`<circle cx="${b.x}" cy="${b.y}" r="12" fill="${PLACES[b.id].c}" stroke="#0b0e18" stroke-width="3"/>`;else s+=`<circle cx="${b.x}" cy="${b.y}" r="12" fill="${kc[b.m.kind]}" stroke="${b.m.kind==='optional'?'#ff3d9a':'#fff'}" stroke-width="3"/>`});
+s+=playerSVG(t?{N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315}[bearing(t)]:0,1.2);
+const svg=$('#minisvg');svg.setAttribute('viewBox',`${cx-vw/2} ${cy-vh/2} ${vw} ${vh}`);svg.innerHTML=s;
+$('#mlabel').textContent=t?(t.label.length>22?t.label.slice(0,21)+'…':t.label):'No waypoint';
+$('#mcomp').textContent=t?`${t.n} · ${bearing(t)}`:'Tap for map'}
+
+function renderMap(){const t=target();let s=base();
+if(t)s+=`<path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="18" opacity=".3" stroke-linejoin="round"/><path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="7" stroke-linejoin="round"/>`;
+s+=playerSVG(t?{N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315}[bearing(t)]:0,1.15);$('#bigsvg').innerHTML=s;
+$('#pins').innerHTML=layout().map(b=>`<button class="blip${M.sel&&M.sel.t===b.t&&M.sel.id===b.id?' sel':''}" style="left:${b.x/6}%;top:${b.y/6}%" data-act="sel" data-t="${b.t}" data-id="${esc(b.id)}" aria-label="${esc(b.t==='m'?b.m.title:PLACES[b.id].n)}">${b.t==='m'?pinHTML(b.m):placePin(b.id)}</button>`).join('');
+$('#mcash').textContent=money(S.cash);
+const om=openM().sort(prio);
+$('#legend').innerHTML=`<h3>Missions</h3>${om.length?om.map(m=>`<button class="lrow" data-act="sel" data-t="m" data-id="${esc(m.id)}">${pinHTML(m,false)}<span><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · ${money(m.reward)}${m.due?' · by '+fmtT(m.due):''}${late(m)?' · late':''}</span></span></button>`).join(''):'<p class="note">All done. Free roam.</p>'}
+<h3 style="margin-top:18px">Places</h3>${Object.keys(PLACES).map(k=>`<button class="lrow" data-act="sel" data-t="p" data-id="${k}">${placePin(k)}<span><b>${PLACES[k].n}</b><span class="s">${esc(PLACES[k].d)}</span></span></button>`).join('')}
+<h3 style="margin-top:18px">Key</h3><div class="key"><div><span class="pin story">A</span>Story mission</div><div><span class="pin optional">A</span>Optional</div><div><span class="pin side">A</span>Side activity</div><div><span class="pin place" style="background:#2fe0d0">${ic('house',14)}</span>Yours</div><div><span class="pin place" style="background:#3da5ff">${ic('dumbbell',14)}</span>Gym</div><div><span class="pin place" style="background:#eef0f7">${ic('bag',14)}</span>Shops</div></div>`;
+renderSheet()}
+
+function trainBtns(acts){return acts.map(([k,l])=>{const w=win(k);return `<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}${w>=100?' · full':''}</button>`}).join('')}
+function renderSheet(){const sh=$('#sheet'),sel=M.sel;if(!sel){sh.hidden=true;return}
+if(sel.t==='m'){const m=mById(sel.id);if(!m||isDone(m)){M.sel=null;sh.hidden=true;return}
+sh.innerHTML=`<div class="sh">${pinHTML(m)}<div><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · from ${esc(m.from)}</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
+<div class="shm"><span class="rew">${money(m.reward)}</span>${m.due?`<span class="${late(m)?'late':''}">${late(m)?'Late, was due':'Due by'} ${fmtT(m.due)}</span>`:''}<span>${PLACES[m.place].n}</span></div>
+<div class="fb"><button class="pri" data-act="wp" data-t="m" data-id="${esc(m.id)}">Set waypoint</button><button data-act="done" data-id="${esc(m.id)}">Complete</button></div>`}
+else{const p=PLACES[sel.id];sh.innerHTML=`<div class="sh">${placePin(sel.id)}<div><b>${p.n}</b><span class="s">${esc(p.d)}</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
+<div class="fb" style="margin-top:12px">${p.acts?trainBtns(p.acts):''}${sel.id!=='home'?`<button class="pri" data-act="wp" data-t="p" data-id="${sel.id}">Set waypoint</button>`:''}</div>`}
+sh.hidden=false}
+
+/* ---------- HUD ---------- */
+function renderHUD(){
+$('#vitals').innerHTML=['str','car','foc'].map(k=>`<div class="vit" title="${STAT[k].n} · Level ${lvl(S.stats[k].pts)}"><span style="color:${STAT[k].hex}">${ic(STAT[k].ic,18)}</span><span class="bar"><i style="width:${Math.max(3,S.stats[k].pts/4)}%;background:${STAT[k].hex}"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></span></div>`).join('');
+const h=heat();$('#money').innerHTML=`<div class="cash">${money(S.cash)}</div><div class="stars" title="Heat: overdue missions and skipped training">${[0,1,2,3,4,5].map(i=>`<span style="color:${i<h?'#fff':'rgba(160,166,190,.45)'}">${ic('star',19)}</span>`).join('')}</div>`;
+const t=target();let o;
+if(t&&S.wp.t==='m'){const m=mById(S.wp.id);o=`${esc(m.title)} at <em>${esc(t.n)}</em>.`}
+else if(t)o=`Go to the <em>${esc(t.n)}</em>.`;
+else{const m=openM().sort(prio)[0];o=m?`${esc(m.title)}${m.due?` by <em>${fmtT(m.due)}</em>`:''}.`:'All missions done today. Free roam.'}
+$('#obj').innerHTML=o;
+const un=S.texts.filter(x=>!x.read).length,b=$('#badge');b.hidden=!un;b.textContent=un;
+renderMini()}
+
+function renderFeed(){const list=S.texts.filter(x=>!x.read&&!x.rep&&!dismissed.has(x.id)).slice(0,2);
+$('#feed').innerHTML=list.map(x=>`<div class="card"><span class="pin ${x.kind}">${esc(x.c)}</span><div><div class="tn"><b>${esc(x.from)}</b><span>now</span></div><p>${esc(x.body)}</p><div class="chips">${x.mid?`<button data-act="reply" data-id="${x.id}" data-r="0">On my way</button>`:`<button data-act="reply" data-id="${x.id}" data-r="2">Bet</button>`}<button data-act="reply" data-id="${x.id}" data-r="1">Later</button></div></div></div>`).join('');
+list.forEach(x=>{if(!shown.has(x.id)){shown.add(x.id);setTimeout(()=>{dismissed.add(x.id);renderFeed()},9000)}})}
+
+/* ---------- phone ---------- */
+function ago(t){const s=(Date.now()-t)/1000;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
+const head=(n,extra='')=>`<div class="ah"><button class="back" data-act="phonehome">‹ Home</button><b>${n}</b>${extra}</div>`;
+function ring(k){const w=win(k),c=2*Math.PI*24;return `<svg viewBox="0 0 58 58" width="58" height="58" aria-hidden="true"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="29" cy="29" r="24" fill="none" stroke="${STAT[k].hex}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c*w/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 29 29)"/><path d="M29 1.5v7" stroke="#fff" stroke-width="2.5"/><g transform="translate(18 18)" style="color:${STAT[k].hex}"><svg viewBox="0 0 24 24" width="22" height="22">${I[STAT[k].ic]}</svg></g></svg>`}
+function mrow(m){const d=isDone(m);return `<div class="mrow${d?' done':''}">${pinHTML(m)}<button class="mt" data-act="editm" data-id="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(m.from)} · ${money(m.reward)}${m.due?' · by '+fmtT(m.due):''}${m.daily?' · daily':''}${late(m)?' · late':''}</span></button>${d?'<span class="note">Done</span>':`<button class="ok" data-act="done" data-id="${esc(m.id)}">Done</button>`}</div>`}
+function mform(){const m=P.edit==='new'?{title:'',from:'',kind:'story',reward:250,place:'home',daily:true,due:''}:mById(P.edit);if(!m)return'';
+return head(P.edit==='new'?'New mission':'Edit mission')+`<form id="mform" class="mf"><label>Mission<input id="f-title" required maxlength="60" value="${esc(m.title)}" placeholder="What needs doing"></label><label>From<input id="f-from" maxlength="20" value="${esc(m.from)}" placeholder="Who it's for, like NSY"></label>
+<div class="two"><label>Type<select id="f-kind">${['story','optional','side'].map(k=>`<option value="${k}" ${m.kind===k?'selected':''}>${{story:'Story (pink)',optional:'Optional',side:'Side (purple)'}[k]}</option>`).join('')}</select></label><label>Reward $<input id="f-reward" type="number" inputmode="numeric" min="0" step="50" value="${esc(m.reward)}"></label></div>
+<div class="two"><label>Where<select id="f-place">${Object.keys(PLACES).map(k=>`<option value="${k}" ${m.place===k?'selected':''}>${PLACES[k].n}</option>`).join('')}</select></label><label>Due by<input id="f-due" type="time" value="${esc(m.due)}"></label></div>
+<label class="ck"><input id="f-daily" type="checkbox" ${m.daily?'checked':''}> Repeats every day</label>
+<div class="fb"><button type="submit" class="pri">Save</button><button type="button" data-act="cancel">Cancel</button>${P.edit!=='new'?`<button type="button" data-act="delm" data-id="${esc(m.id)}">${P.delArm?'Tap again to delete':'Delete'}</button>`:''}</div></form>`}
+function phoneHTML(){const a=P.app;
+if(a==='home'){const d=new Date(),un=S.texts.filter(x=>!x.read).length,om=openM().length;
+return `<div class="ph-clock">${clock(d)}</div><div class="ph-date">${d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}</div><div class="ph-rem">${un} new text${un===1?'':'s'} · ${om} open mission${om===1?'':'s'}</div>
+<div class="apps">${APPS.map(x=>`<button class="appi" data-act="app" data-app="${x.id}"><span class="ai" style="background:${x.bg}">${ic(x.ic,28)}${x.id==='texts'&&un?`<i class="dot">${un}</i>`:''}</span>${x.n}</button>`).join('')}</div>`}
+if(a==='texts')return head('Texts')+(S.texts.length?S.texts.map(x=>`<div class="tx"><span class="pin ${x.kind}">${esc(x.c)}</span><div><div class="tn"><b>${esc(x.from)}</b><span>${ago(x.t)}</span></div><p>${esc(x.body)}</p>${x.rep?`<p class="me">${esc(x.rep)}</p>`:`<div class="chips">${x.mid?`<button data-act="reply" data-id="${x.id}" data-r="0">On my way</button>`:`<button data-act="reply" data-id="${x.id}" data-r="2">Bet</button>`}<button data-act="reply" data-id="${x.id}" data-r="1">Later</button></div>`}</div></div>`).join(''):'<p class="note">No texts yet.</p>');
+if(a==='fitness')return head('Fitness')+['str','car','foc'].map(k=>{const st=S.stats[k],L=lvl(st.pts),w=win(k),gap=dn(today())-dn(st.last);const into=Math.round(st.pts%100);
+const status=w>=100?'Window full, recharges tomorrow':`Today's window ${w}%`;
+return `<div class="fit">${ring(k)}<div><div class="fn"><b>${STAT[k].n}</b><span style="color:${STAT[k].hex}">Level ${L}</span></div><div class="pips">${[1,2,3,4].map(i=>`<i class="${i<=L?'on':''}" style="--c:${STAT[k].hex}"></i>`).join('')}</div>
+<div class="fs">${L<4?`${into}% to Level ${L+1}`:'Max level'} · ${status}${k==='foc'?' · never drops':''}</div>${k!=='foc'&&gap>=2?`<p class="warn">${gap} days since you trained. Losing ${STAT[k].n} daily.</p>`:''}
+<div class="fb">${STAT[k].acts.map(l=>`<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}</button>`).join('')}</div></div></div>`}).join('')+`<p class="note" style="margin-top:12px">Each log fills half the ring. A full ring is the day's limit. Skip Strength or Cardio two days running and the level starts dropping.</p>`;
+if(a==='missions'){if(P.edit)return mform();const tm=S.missions.filter(m=>m.daily),oo=S.missions.filter(m=>!m.daily&&!m.done),dn_=S.missions.filter(m=>!m.daily&&m.done);
+return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h4>Every day</h4>${tm.map(mrow).join('')||'<p class="note">None yet.</p>'}<h4>One-time</h4>${oo.map(mrow).join('')||'<p class="note">None open.</p>'}${dn_.length?`<h4>Finished</h4>${dn_.map(mrow).join('')}`:''}<p class="note" style="margin-top:12px">Tap a mission to edit it.</p>`}
+if(a==='wallet')return head('Wallet')+`<div class="wcash">${money(S.cash)}</div><p class="note">Earned from missions. It's game money.</p>${S.log.map(l=>`<div class="wl"><span>${esc(l.title)}<small>${esc(l.d)}</small></span><span>+${money(l.amt)}</span></div>`).join('')||'<p class="note">Finish a mission to get paid.</p>'}`;
+if(a==='settings')return head('Settings')+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
+<ul class="note"><li>Stars are your heat: one for each overdue mission and each stat you've skipped for 2+ days.</li><li>Daily missions reset at midnight and text you in the morning.</li><li>Pink pin is story, black and pink is optional, purple is side.</li></ul>
+<h4>Move your save</h4><p class="note">Copy your save code here, then paste it into Load save on the new site.</p>
+<div class="fb"><button data-act="export">Copy save code</button></div>${P.code?`<textarea class="code" id="savecode" readonly aria-label="Your save code">${esc(P.code)}</textarea>`:''}
+<textarea class="code" id="impcode" placeholder="Paste a save code to load it" aria-label="Save code to load">${esc(P.imp)}</textarea>
+<div class="fb"><button data-act="import">${P.impArm?'Tap again to replace your save':'Load save'}</button></div>
+<h4>Start over</h4><div class="fb"><button data-act="reset">${P.resetArm?'Tap again to wipe your save':'Reset game'}</button></div>`;
+return ''}
+function renderPhone(){$('#phone').hidden=!P.open;$('#scrim').hidden=!P.open;if(!P.open)return;$('#screen').classList.toggle('appmode',P.app!=='home');$('#ptime').textContent=clock(new Date());$('#pbody').innerHTML=phoneHTML()}
+
+function renderAll(){renderHUD();renderFeed();if(M.open)renderMap();renderPhone()}
+
+/* ---------- scene ---------- */
+const SKY={night:{a:'#060919',b:'#1c1248',c:'#62236f',sun:'#ffe9f4',sea:'#0b1030',far:'#2a1d52',near:'#120a28',lit:1},dawn:{a:'#2b4a8c',b:'#ee8ab2',c:'#ffc48a',sun:'#fff1c9',sea:'#3c3f7a',far:'#5d4d8e',near:'#271f4d',lit:0},day:{a:'#1b7bd4',b:'#56bff0',c:'#c3ecf6',sun:'#fffbe8',sea:'#1a6f9e',far:'#7ea9cb',near:'#3a587b',lit:0},dusk:{a:'#2a1450',b:'#ff4f8b',c:'#ff9a4a',sun:'#ffd27a',sea:'#3a1d5c',far:'#4a2363',near:'#1d0e33',lit:1}};
+let skyKey='';
+function drawScene(){const h=new Date().getHours(),k=h>=5&&h<9?'dawn':h<17&&h>=9?'day':h>=17&&h<20?'dusk':'night';if(k===skyKey)return;skyKey=k;const C=SKY[k],r=rng(11),HZ=572;
+let s=`<defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.a}"/><stop offset=".62" stop-color="${C.b}"/><stop offset="1" stop-color="${C.c}"/></linearGradient><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${C.sea}"/><stop offset="1" stop-color="#05040c"/></linearGradient><path id="leaf" d="M0 0C38-26 92-24 128 16C88-6 44-5 0 6z"/></defs><rect width="400" height="${HZ}" fill="url(#sg)"/>`;
+if(k==='night')for(let i=0;i<80;i++)s+=`<circle cx="${(r()*400).toFixed(1)}" cy="${(r()*380).toFixed(1)}" r="${(r()*1.1+.3).toFixed(2)}" fill="#fff" opacity="${(r()*.6+.2).toFixed(2)}"/>`;
+const sun={night:[300,150,18],dawn:[110,HZ,56],day:[312,120,30],dusk:[205,HZ,84]}[k];
+s+=`<circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]*1.9}" fill="${C.sun}" opacity=".16"/><circle cx="${sun[0]}" cy="${sun[1]}" r="${sun[2]}" fill="${C.sun}"/>`;
+let x=-10;while(x<410){const w=14+r()*26,bh=50+r()*150;s+=`<rect x="${x.toFixed(1)}" y="${(HZ-bh).toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${C.far}"/>`;x+=w+1}
+let wins='';x=-20;while(x<420){const w=26+r()*34,bh=70+r()*240,y=HZ-bh;s+=`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${bh.toFixed(1)}" fill="${C.near}"/>`;
+if(r()<.35)s+=`<rect x="${(x+w/2-1).toFixed(1)}" y="${(y-22).toFixed(1)}" width="2" height="22" fill="${C.near}"/>`;
+if(C.lit)for(let wy=y+8;wy<HZ-6;wy+=9)for(let wx=x+5;wx<x+w-6;wx+=7)if(r()<.26)wins+=`<rect x="${wx.toFixed(1)}" y="${wy.toFixed(1)}" width="3" height="4" fill="${r()<.15?'#ff7ac0':'#ffd38a'}" opacity=".8"/>`;x+=w+2}
+s+=wins+`<rect y="${HZ}" width="400" height="${800-HZ}" fill="url(#wg)"/>`;
+for(let i=0;i<14;i++){const w=30+r()*110*(1-i/18);s+=`<rect x="${(sun[0]-w/2+(r()-.5)*30).toFixed(1)}" y="${HZ+6+i*12}" width="${w.toFixed(1)}" height="2.5" rx="1" fill="${C.sun}" opacity="${(.45-i*.025).toFixed(2)}"/>`}
+const palm=(px,py,sc,fl)=>`<g transform="translate(${px} ${py}) scale(${fl?-sc:sc} ${sc})" fill="#06030d"><path d="M0 0C8-110-6-210 16-310" fill="none" stroke="#06030d" stroke-width="13" stroke-linecap="round"/>${[-48,-18,14].map(a=>`<use href="#leaf" transform="translate(16 -310) rotate(${a})"/><use href="#leaf" transform="translate(16 -310) scale(-1 1) rotate(${a})"/>`).join('')}<use href="#leaf" transform="translate(16 -310) rotate(-84)"/></g>`;
+s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
+if(a!=='delm')P.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;
+if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
+else if(a==='closephone'){P.open=false;renderPhone()}
+else if(a==='phonehome'){P.app='home';P.edit=null;renderPhone()}
+else if(a==='app'){if(el.dataset.app==='map'){P.open=false;renderPhone();M.open=true;$('#mapv').hidden=false;renderMap();return}P.app=el.dataset.app;P.edit=null;
+if(P.app==='texts'){let ch=false;S.texts.forEach(x=>{if(!x.read){x.read=true;ch=true}});if(ch){commit();return}}renderPhone()}
+else if(a==='map'){M.open=true;$('#mapv').hidden=false;renderMap()}
+else if(a==='closemap'){M.open=false;M.sel=null;$('#mapv').hidden=true;renderHUD()}
+else if(a==='sel'){M.sel={t:el.dataset.t,id};renderMap()}
+else if(a==='closesheet'){M.sel=null;renderMap()}
+else if(a==='wp'){setWP(el.dataset.t,id);if(M.open){M.open=false;M.sel=null;$('#mapv').hidden=true;renderHUD()}}
+else if(a==='done')complete(id);
+else if(a==='train')train(el.dataset.k,el.dataset.l);
+else if(a==='reply'){const x=S.texts.find(t=>t.id===id);if(!x)return;const r=el.dataset.r;x.read=true;x.rep=r==='0'?'On my way':r==='2'?'Bet':'Later';dismissed.add(id);
+if(r==='0'&&x.mid&&mById(x.mid)&&!isDone(mById(x.mid))){S.wp={t:'m',id:x.mid};help('Waypoint set. Follow the pink line.')}commit()}
+else if(a==='newm'){P.edit='new';renderPhone()}
+else if(a==='editm'){P.edit=id;P.app='missions';renderPhone()}
+else if(a==='cancel'){P.edit=null;renderPhone()}
+else if(a==='delm'){if(!P.delArm){P.delArm=true;renderPhone();return}S.missions=S.missions.filter(m=>m.id!==id);if(S.wp&&S.wp.id===id)S.wp=null;P.edit=null;P.delArm=false;commit()}
+else if(a==='reset'){if(!P.resetArm){P.resetArm=true;renderPhone();return}const keep=S.ts;S=newGame();S.ts=Math.max(Date.now(),keep+1);tick();P.resetArm=false;P.app='home';commit()}
+else if(a==='export'){P.code='SM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));renderPhone();const ta=$('#savecode');const manual=()=>{if(ta)ta.select();help('Select the code and copy it.')};try{navigator.clipboard.writeText(P.code).then(()=>help('Save code copied. Paste it on the new site.'),manual)}catch(err){manual()}}
+else if(a==='import'){const box=$('#impcode');P.imp=box?box.value.trim():'';let d=null;try{d=JSON.parse(decodeURIComponent(escape(atob(P.imp.replace(/^SM1:/,'')))))}catch(err){}
+if(!d||d.v!==1||!d.stats||!Array.isArray(d.missions)){help("That save code doesn't work.");return}
+if(!P.impArm){P.impArm=true;renderPhone();return}S=d;S.ts=Date.now();P.impArm=false;P.imp='';P.code='';tick();P.app='home';commit();help('Save loaded.')}
+else if(a==='passclose'){$('#pass').hidden=true}});
+document.addEventListener('submit',e=>{if(e.target.id!=='mform')return;e.preventDefault();const g=s=>$(s).value.trim();const title=g('#f-title');if(!title)return;
+const from=g('#f-from')||'You';const data={title,from,c:(from[0]||'R').toUpperCase(),kind:$('#f-kind').value,reward:Math.max(0,Number($('#f-reward').value)||0),place:$('#f-place').value,daily:$('#f-daily').checked,due:$('#f-due').value};
+if(P.edit==='new')S.missions.push({id:'m'+Date.now().toString(36),done:'',...data});else{const m=mById(P.edit);if(m)Object.assign(m,data)}
+P.edit=null;commit();help('Mission saved. Check the map.')});
+
+/* ---------- boot ---------- */
+function start(d){if(d&&d.v===1)S=d;tick();drawScene();renderAll();
+setInterval(()=>{drawScene();if(tick())renderAll();else{renderHUD();if(P.open)$('#ptime').textContent=clock(new Date())}},30000);
+connect()}
+async function connect(){try{if(!window.claude||!window.claude.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const uid=await user.id();if(!uid)return;
+ref=db.collection('data/users/'+uid).doc('save');
+ref.onSnapshot(snap=>{if(snap.metadata.hasPendingWrites)return;const rs=snap.exists?(snap.data()||{}).state:null;
+if(rs&&rs.v===1&&rs.ts>S.ts){S=JSON.parse(JSON.stringify(rs));tick();saveLocal()}
+if(!snap.metadata.fromCache&&!synced){synced=true;if(S.ts>0&&(!rs||S.ts>rs.ts))remote()}
+renderAll()},()=>{})}catch(e){}}
+try{window.claude?.hot?.snapshot?.(()=>S)}catch(e){}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+}
+</script>
+<script>if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}))</script>
+</body>
+</html>
