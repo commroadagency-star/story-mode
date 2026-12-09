@@ -170,6 +170,8 @@ button{cursor:pointer}
 .mdot{display:block;width:13px;height:13px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.6)}
 .mdot.story{background:var(--pink)}.mdot.optional{background:#120d18;border-color:var(--pink)}.mdot.side{background:var(--purple)}.mdot.home{background:var(--teal)}.mdot.gym{background:var(--blue)}
 .maplibregl-ctrl-attrib{font-size:11px}
+.recenter.addp{left:auto;right:10px}
+.cross{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);z-index:2;color:var(--pink);pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.7))}
 .mplace{width:17px;height:17px;border-radius:50%;display:grid;place-items:center;color:#0b0f1e;border:1.5px solid rgba(255,255,255,.9);box-shadow:0 1px 3px rgba(0,0,0,.6)}
 @media(min-width:720px){#vitals{width:230px}#obj{bottom:calc(var(--sb) + 30px);width:min(520px,calc(100% - 520px))}#mini{width:230px}.frame{height:156px}#feed{top:calc(var(--st) + 100px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -283,7 +285,7 @@ S.missions.filter(m=>m.daily&&!isDone(m)&&m.kind!=='side').sort(prio).reverse().
 const mr=S.missions.find(m=>m.id==='m4'&&!isDone(m));if(mr)text(mr.c,mr.from,'side',LINES.m4,mr.id)}
 S.day=t;saveLocal();return true}
 
-function setWP(t,id){if(t==='r'){const p=G.places.find(x=>x.id===id);if(!p)return;S.wp={t,id,name:p.name,ll:p.ll,cat:p.cat}}else S.wp={t,id};commit();updateRoute();help(t==='m'?'Waypoint set. Follow the pink line.':'Waypoint set to '+(t==='r'?S.wp.name:placeName(id))+'.')}
+function setWP(t,id){if(t==='r'){const p=PL().find(x=>x.id===id);if(!p)return;S.wp={t,id,name:p.name,ll:p.ll,cat:p.cat}}else S.wp={t,id};commit();updateRoute();help(t==='m'?'Waypoint set. Follow the pink line.':'Waypoint set to '+(t==='r'?S.wp.name:placeName(id))+'.')}
 function target(){const w=S.wp;if(!w)return null;if(w.t==='m'){const m=mById(w.id);if(!m||isDone(m))return null;return{...(PLACES[m.place]||PLACES.store),key:m.place,n:placeName(m.place),label:m.title,ll:placeLL(m.place)}}if(w.t==='r')return{...PLACES.store,key:'r',n:w.name,label:w.name,ll:w.ll};return PLACES[w.id]?{...PLACES[w.id],key:w.id,n:placeName(w.id),label:placeName(w.id),ll:placeLL(w.id)}:null}
 
 function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=m.daily?today():today();S.cash+=Number(m.reward)||0;S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today()});S.log=S.log.slice(0,40);
@@ -333,7 +335,7 @@ $('#legend').innerHTML=`<h3>Missions</h3>${om.length?om.map(m=>`<button class="l
 renderSheet()}
 
 function trainBtns(acts){return acts.map(([k,l])=>{const w=win(k);return `<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}${w>=100?' · full':''}</button>`}).join('')}
-function renderSheet(){const sh=$('#sheet'),sel=M.sel;if(!sel){sh.hidden=true;return}if(REAL&&realSheet(sh,sel))return;
+function renderSheet(){const sh=$('#sheet'),sel=M.sel;const cr=$('.cross');if(cr)cr.hidden=!M.adding;if(REAL&&M.adding){addSheet(sh);return}if(!sel){sh.hidden=true;return}if(REAL&&realSheet(sh,sel))return;
 if(sel.t==='m'){const m=mById(sel.id);if(!m||isDone(m)){M.sel=null;sh.hidden=true;return}
 sh.innerHTML=`<div class="sh">${pinHTML(m)}<div><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · from ${esc(m.from)}</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
 <div class="shm"><span class="rew">${money(m.reward)}</span>${m.due?`<span class="${late(m)?'late':''}">${late(m)?'Late, was due':'Due by'} ${fmtT(m.due)}</span>`:''}<span>${esc(placeName(m.place))}</span></div>
@@ -353,17 +355,20 @@ clothes:{n:'Clothing',c:'#ff8a3d',ic:'shirt',q:'nwr["shop"~"^(clothes|shoes)$"]'
 bank:{n:'Bank',c:'#57e389',ic:'bank',q:'nwr["amenity"="bank"]'},
 grocery:{n:'Grocery',c:'#eef0f7',ic:'bag',q:'nwr["shop"~"^(supermarket|convenience)$"]'},
 store:{n:'Store',c:'#eef0f7',ic:'bag',q:'nwr["shop"~"^(furniture|department_store|mall|variety_store)$"]'},
-park:{n:'Park',c:'#9b5cff',ic:'run',q:'nwr["leisure"="park"]["name"]'}};
+park:{n:'Park',c:'#9b5cff',ic:'run',q:'nwr["leisure"="park"]["name"]'},
+other:{n:'Place',c:'#eef0f7',ic:'pin',q:null}};
+const GYMQ=['nwr["leisure"="sports_centre"]["sport"~"fitness|boxing|crossfit|martial_arts|weightlifting"]','nwr["amenity"="gym"]','nwr["name"~"fitness|gym|crossfit|boxing",i]'];
 const G={pos:null,head:null,watch:false,places:[],route:null,rKey:'',rFrom:null,mini:null,big:null,miniInit:false,bigInit:false,mk:{mini:[],big:[]},meMini:null,meBig:null,arrived:''};
 let REAL=false,styleP=null,loadingPlaces=false;
+const PL=()=>(S.custom||[]).concat(G.places);
 const geo=()=>S.geo||(S.geo={home:null,gym:null});
 const rad=x=>x*Math.PI/180;
 function dist(a,b){if(!a||!b)return Infinity;const h=Math.sin(rad(b[1]-a[1])/2)**2+Math.cos(rad(a[1]))*Math.cos(rad(b[1]))*Math.sin(rad(b[0]-a[0])/2)**2;return 12742e3*Math.asin(Math.sqrt(h))}
 const mi=m=>!isFinite(m)?'':m<160?Math.round(m*3.281)+' ft':(m/1609.34).toFixed(m<16093?1:0)+' mi';
 const here=()=>G.pos||geo().home||BAK;
 function canReal(){try{if(!window.maplibregl)return false;const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}}
-function catOf(t){const s=t.shop||'';if(t.leisure==='fitness_centre')return'gym';if(t.amenity==='fuel')return'gas';if(t.amenity==='car_wash')return'wash';if(/^(hairdresser|barber)$/.test(s))return'barber';if(/^(clothes|shoes)$/.test(s))return'clothes';if(t.amenity==='bank')return'bank';if(/^(supermarket|convenience)$/.test(s))return'grocery';if(/^(furniture|department_store|mall|variety_store)$/.test(s))return'store';if(t.leisure==='park')return'park';return null}
-function nearest(cat,from){from=from||here();let b=null,bd=Infinity;G.places.forEach(p=>{if(p.cat===cat){const d=dist(p.ll,from);if(d<bd){bd=d;b=p}}});return b}
+function catOf(t){const s=t.shop||'',nm=t.name||'';if(t.leisure==='fitness_centre'||t.amenity==='gym')return'gym';if(t.leisure==='sports_centre'&&/fitness|boxing|crossfit|martial|weight/.test(t.sport||''))return'gym';if(t.amenity==='fuel')return'gas';if(t.amenity==='car_wash')return'wash';if(/^(hairdresser|barber)$/.test(s))return'barber';if(/^(clothes|shoes)$/.test(s))return'clothes';if(t.amenity==='bank')return'bank';if(/^(supermarket|convenience)$/.test(s))return'grocery';if(/^(furniture|department_store|mall|variety_store)$/.test(s))return'store';if(t.leisure==='park')return'park';if(/fitness|\bgym\b|crossfit|boxing/i.test(nm)&&!/school|gymnastics|kids/i.test(nm))return'gym';return null}
+function nearest(cat,from){from=from||here();let b=null,bd=Infinity;PL().forEach(p=>{if(p.cat===cat){const d=dist(p.ll,from);if(d<bd){bd=d;b=p}}});return b}
 function placeLL(k){const g=geo();if(k==='home')return g.home;if(k==='gym'&&g.gym)return g.gym.ll;const p=REAL&&nearest(k);return p?p.ll:null}
 function placeName(k){const g=geo();if(k==='home')return'Home';if(k==='gym'&&g.gym)return g.gym.name;const p=REAL&&nearest(k);return p?p.name:(PLACES[k]||{n:k}).n}
 
@@ -377,7 +382,7 @@ else if(t==='line'){p['line-color']=/water|river|stream|canal|ditch|drain/.test(
 else if(t==='symbol'){p['text-color']='#e8ebf7';p['text-halo-color']='#0b0f1e';p['text-halo-width']=1.4}}
 function gtaStyle(){return styleP||(styleP=fetch(STYLE_URL).then(r=>{if(!r.ok)throw new Error('style');return r.json()}).then(st=>{st.layers=st.layers.filter(l=>!hideL(l));st.layers.forEach(recolor);return st}).catch(e=>{styleP=null;throw e}))}
 async function makeMap(el,o){const st=await gtaStyle();const m=new maplibregl.Map({container:el,style:JSON.parse(JSON.stringify(st)),center:here(),zoom:o.zoom,pitch:o.pitch||0,interactive:!!o.interactive,attributionControl:o.attr?{compact:true}:false,fadeDuration:0});
-m.on('error',()=>{});m.on('load',()=>{addRoute(m);drawRoute()});return m}
+m.on('error',()=>{});m.on('load',()=>{addRoute(m);drawRoute();harvestLayer(m)});m.on('idle',()=>harvest(m));return m}
 function addRoute(m){if(m.getSource('route'))return;m.addSource('route',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
 m.addLayer({id:'route-glow',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff3d9a','line-width':14,'line-opacity':.3,'line-blur':4}});
 m.addLayer({id:'route-line',type:'line',source:'route',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#ff3d9a','line-width':6}})}
@@ -400,11 +405,11 @@ function placeMe(){if(!G.pos)return;[['mini','meMini'],['big','meBig']].forEach(
 function mkBtn(html,data){const b=document.createElement('button');b.className='mk';b.innerHTML=html;Object.keys(data).forEach(k=>b.dataset[k]=data[k]);return b}
 function miniMarkers(){if(!G.mini)return;G.mk.mini.forEach(x=>x.remove());G.mk.mini=[];const g=geo();
 const add=(ll,cls)=>{const d=document.createElement('span');d.className='mdot '+cls;G.mk.mini.push(new maplibregl.Marker({element:d}).setLngLat(ll).addTo(G.mini))};
-const c=here();G.places.forEach(p=>{if((!g.gym||p.id!==g.gym.id)&&dist(p.ll,c)<2500){const d=document.createElement('span');d.className='mplace';d.style.background=CATS[p.cat].c;d.innerHTML=ic(CATS[p.cat].ic,10);G.mk.mini.push(new maplibregl.Marker({element:d}).setLngLat(p.ll).addTo(G.mini))}});
+const c=here();PL().forEach(p=>{if((!g.gym||p.id!==g.gym.id)&&dist(p.ll,c)<2500){const d=document.createElement('span');d.className='mplace';d.style.background=CATS[p.cat].c;d.innerHTML=ic(CATS[p.cat].ic,10);G.mk.mini.push(new maplibregl.Marker({element:d}).setLngLat(p.ll).addTo(G.mini))}});
 if(g.home)add(g.home,'home');if(g.gym)add(g.gym.ll,'gym');openM().forEach(m=>{const ll=placeLL(m.place);if(ll)add(ll,m.kind)})}
 function bigMarkers(){if(!G.big)return;G.mk.big.forEach(x=>x.remove());G.mk.big=[];const g=geo();
 const add=(ll,el,off)=>G.mk.big.push(new maplibregl.Marker({element:el,offset:off||[0,0]}).setLngLat(ll).addTo(G.big));
-G.places.forEach(p=>{if(g.gym&&p.id===g.gym.id)return;const C=CATS[p.cat];add(p.ll,mkBtn(`<span class="pin place sm" style="background:${C.c}">${ic(C.ic,13)}</span>`,{act:'sel',t:'r',id:p.id}))});
+PL().forEach(p=>{if(g.gym&&p.id===g.gym.id)return;const C=CATS[p.cat];add(p.ll,mkBtn(`<span class="pin place sm" style="background:${C.c}">${ic(C.ic,13)}</span>`,{act:'sel',t:'r',id:p.id}))});
 if(g.gym)add(g.gym.ll,mkBtn(placePin('gym'),{act:'sel',t:'p',id:'gym'}));
 if(g.home)add(g.home,mkBtn(placePin('home'),{act:'sel',t:'p',id:'home'}));
 const groups={};openM().sort(prio).forEach(m=>{const ll=placeLL(m.place);if(!ll)return;const k=ll.join();(groups[k]=groups[k]||{ll,ms:[]}).ms.push(m)});
@@ -413,12 +418,12 @@ Object.values(groups).forEach(gr=>gr.ms.forEach((m,i)=>{const a=(-90+i*60)*Math.
 /* places from OpenStreetMap */
 const OVERPASS=['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter','https://overpass.kumi.systems/api/interpreter'];
 let placesErr=false;
-async function overpass(q){for(const url of OVERPASS){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),20000);
+async function overpass(q){for(const url of OVERPASS){const ac=new AbortController(),tm=setTimeout(()=>ac.abort(),15000);
 try{const r=await fetch(url+'?data='+encodeURIComponent(q),{signal:ac.signal});clearTimeout(tm);if(!r.ok)continue;const j=await r.json();if(j&&Array.isArray(j.elements))return j}catch(e){clearTimeout(tm)}}throw new Error('overpass')}
 async function loadPlaces(force){const c=here();let cache=null;try{cache=JSON.parse(localStorage.getItem('sm-places')||'null')}catch(e){}
 if(!force&&cache&&cache.items&&cache.items.length&&dist(cache.c,c)<2000&&Date.now()-cache.t<7*864e5){G.places=cache.items;placesErr=false;placesChanged();return}
 if(loadingPlaces)return;loadingPlaces=true;placesErr=false;if(M.open)renderMap();
-const a=`(around:5000,${c[1].toFixed(5)},${c[0].toFixed(5)});`;const q=`[out:json][timeout:25];(${Object.values(CATS).map(v=>v.q+a).join('')});out center tags;`;
+const a=`(around:5000,${c[1].toFixed(5)},${c[0].toFixed(5)});`;const q=`[out:json][timeout:25];(${Object.values(CATS).filter(v=>v.q).map(v=>v.q+a).join('')}${GYMQ.map(x=>x+a).join('')});out center tags;`;
 try{const j=await overpass(q);const all=[];
 (j.elements||[]).forEach(e=>{const t=e.tags||{},cat=catOf(t);const ll=e.lat!=null?[e.lon,e.lat]:e.center?[e.center.lon,e.center.lat]:null;if(cat&&ll)all.push({id:e.type[0]+e.id,cat,name:String(t.name||t.brand||CATS[cat].n).slice(0,60),ll})});
 const out=[];Object.keys(CATS).forEach(k=>out.push(...all.filter(p=>p.cat===k).sort((x,y)=>dist(x.ll,c)-dist(y.ll,c)).slice(0,k==='gym'?25:15)));
@@ -426,6 +431,19 @@ G.places=out;if(out.length)try{localStorage.setItem('sm-places',JSON.stringify({
 if(!out.length)help('No places found near here.')}
 catch(e){placesErr=true;if(cache&&cache.items)G.places=cache.items;help("Couldn't load nearby places. Tap Retry on the map.")}
 finally{loadingPlaces=false;placesChanged()}}
+const SUB={fitness_centre:'gym',gym:'gym',fitness:'gym',fuel:'gas',car_wash:'wash',hairdresser:'barber',barber:'barber',beauty:'barber',clothes:'clothes',shoes:'clothes',fashion:'clothes',boutique:'clothes',bank:'bank',supermarket:'grocery',convenience:'grocery',grocery:'grocery',greengrocer:'grocery',furniture:'store',department_store:'store',mall:'store',variety_store:'store',park:'park'};
+let harvestT=null;
+function vsrc(m){try{const ss=m.getStyle().sources;return Object.keys(ss).find(k=>ss[k].type==='vector')}catch(e){return null}}
+function harvestLayer(m){const src=vsrc(m);if(src&&!m.getLayer('poi-harvest'))try{m.addLayer({id:'poi-harvest',type:'circle',source:src,'source-layer':'poi',paint:{'circle-radius':1,'circle-opacity':0,'circle-stroke-width':0}})}catch(e){}}
+function harvest(m){const src=m&&vsrc(m);if(!src)return;let fs=[];try{fs=m.querySourceFeatures(src,{sourceLayer:'poi'})}catch(e){return}
+const all=PL();let added=0;
+fs.forEach(f=>{const pr=f.properties||{},nm=pr.name||pr['name:latin']||pr.name_en;if(!nm||!f.geometry||f.geometry.type!=='Point')return;
+let cat=SUB[pr.subclass]||SUB[pr.class]||null;if(!cat&&/fitness|\bgym\b|crossfit|boxing/i.test(nm)&&!/school|gymnastics|kids/i.test(nm))cat='gym';if(!cat)return;
+const ll=f.geometry.coordinates.map(v=>+(+v).toFixed(6));if(all.some(x=>x.cat===cat&&dist(x.ll,ll)<90&&(x.name===nm||dist(x.ll,ll)<30)))return;
+const it={id:'t'+cat+ll.join('_'),cat,name:String(nm).slice(0,60),ll};G.places.push(it);all.push(it);added++});
+if(!added)return;const c=here();G.places.sort((x,y)=>dist(x.ll,c)-dist(y.ll,c));G.places=G.places.slice(0,400);placesErr=false;
+try{localStorage.setItem('sm-places',JSON.stringify({c,t:Date.now(),items:G.places}))}catch(e){}
+clearTimeout(harvestT);harvestT=setTimeout(()=>{miniMarkers();if(M.open&&G.big){bigMarkers();$('#legend').innerHTML=realLegend()}},400)}
 function placesChanged(){updateRoute();renderHUD();if(M.open)renderMap()}
 
 /* GPS */
@@ -446,6 +464,8 @@ makeMap(d,{zoom:15.4,pitch:50}).then(m=>{G.mini=m;miniMarkers();placeMe();m.on('
 miniMarkers();updateRoute();renderMiniLabels()}
 function realMap(){const box=$('.mapbox');if(!G.places.length&&!loadingPlaces&&!placesErr)loadPlaces();if(!G.bigInit){G.bigInit=true;const d=document.createElement('div');d.id='bigmap';box.appendChild(d);box.classList.add('real');$('#bigsvg').hidden=true;$('#pins').hidden=true;
 const rc=document.createElement('button');rc.className='recenter';rc.dataset.act='recenter';rc.textContent='Find me';box.appendChild(rc);
+const ap=document.createElement('button');ap.className='recenter addp';ap.dataset.act='addplace';ap.textContent='+ Add place';box.appendChild(ap);
+const cr=document.createElement('div');cr.className='cross';cr.hidden=true;cr.innerHTML=ic('pin',40);box.appendChild(cr);
 makeMap(d,{zoom:13.6,interactive:true,attr:true}).then(m=>{G.big=m;bigMarkers();placeMe();m.on('load',()=>{bigMarkers();placeMe()})}).catch(()=>{d.remove();rc.remove();box.classList.remove('real');$('#bigsvg').hidden=false;$('#pins').hidden=false;REAL=false;renderAll()})}
 else if(G.big){G.big.resize();bigMarkers();placeMe()}
 $('#mcash').textContent=money(S.cash);$('#legend').innerHTML=realLegend();renderSheet()}
@@ -457,14 +477,18 @@ return `<h3>Missions</h3>${rows||'<p class="note">All done. Free roam.</p>'}
 <h3 style="margin-top:18px">Your spots</h3>
 <button class="lrow" data-act="${g.home?'sel':'sethome'}" data-t="p" data-id="home">${placePin('home')}<span><b>Home</b><span class="s">${g.home?'Set. Tap to see it.':"Not set. Tap here while you're home."}</span></span></button>
 <button class="lrow" data-act="sel" data-t="p" data-id="gym">${placePin('gym')}<span><b>${esc(g.gym?g.gym.name:'Your gym')}</b><span class="s">${g.gym?'Your gym. Log workouts here.':'Not set. Tap a blue gym pin, then Make this my gym.'}</span></span></button>
-<h3 style="margin-top:18px">Nearby</h3>${loadingPlaces?'<p class="note">Loading places near you…</p>':''}${placesErr?`<p class="note">Couldn't reach the places server.</p><div class="fb"><button data-act="reloadplaces">Retry</button></div>`:''}${near}${!loadingPlaces&&!placesErr&&!near?`<p class="note">No places loaded yet.</p><div class="fb"><button data-act="reloadplaces">Load places</button></div>`:''}${near?`<div class="fb" style="margin-top:8px"><button data-act="reloadplaces">Refresh places around me</button></div>`:''}
+<h3 style="margin-top:18px">Nearby</h3>${loadingPlaces?'<p class="note">Loading places near you…</p>':''}${placesErr&&!near?`<p class="note">Couldn't reach the places server. Zoom into your area on the map and places will fill in.</p><div class="fb"><button data-act="reloadplaces">Retry</button></div>`:''}${near}${!loadingPlaces&&!placesErr&&!near?`<p class="note">No places loaded yet.</p><div class="fb"><button data-act="reloadplaces">Load places</button></div>`:''}${near?`<div class="fb" style="margin-top:8px"><button data-act="reloadplaces">Refresh places around me</button></div>`:''}
 <h3 style="margin-top:18px">Key</h3><div class="key"><div><span class="pin story">A</span>Story mission</div><div><span class="pin optional">A</span>Optional</div><div><span class="pin side">A</span>Side activity</div>${kp('#2fe0d0','house','Yours')}${kp('#3da5ff','dumbbell','Gym, gas, car wash')}${kp('#ff8a3d','scissors','Barber, clothes')}${kp('#57e389','bank','Banks')}${kp('#eef0f7','bag','Shops')}${kp('#9b5cff','run','Parks')}</div>
 <p class="note" style="margin-top:12px">Map © OpenFreeMap © OpenMapTiles. Data © OpenStreetMap contributors.</p>`}
+function addSheet(sh){sh.innerHTML=`<form id="pform" class="mf"><div class="sh"><div><b>Add a place</b><span class="s">Move the map so the pink pin sits on the spot.</span></div><button type="button" class="xbtn" data-act="canceladd" aria-label="Cancel">✕</button></div>
+<div class="two"><label>Name<input id="p-name" required maxlength="50" placeholder="Choose Fitness"></label><label>Type<select id="p-cat">${Object.keys(CATS).map(k=>`<option value="${k}">${CATS[k].n}</option>`).join('')}</select></label></div>
+<label class="ck"><input id="p-gym" type="checkbox"> This is my gym</label>
+<div class="fb"><button type="submit" class="pri">Save place</button><button type="button" data-act="addhere">Use my spot</button></div></form>`;sh.hidden=false}
 function realSheet(sh,sel){const g=geo();
-if(sel.t==='r'){const p=G.places.find(x=>x.id===sel.id);if(!p){M.sel=null;sh.hidden=true;return true}const C=CATS[p.cat];
+if(sel.t==='r'){const p=PL().find(x=>x.id===sel.id);if(!p){M.sel=null;sh.hidden=true;return true}const C=CATS[p.cat];
 sh.innerHTML=`<div class="sh"><span class="pin place" style="background:${C.c}">${ic(C.ic,20)}</span><div><b>${esc(p.name)}</b><span class="s">${C.n} · ${mi(dist(here(),p.ll))} away</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
 <div class="fb" style="margin-top:12px"><button class="pri" data-act="wp" data-t="r" data-id="${esc(p.id)}">Set waypoint</button>${p.cat==='gym'?`<button data-act="setgym" data-id="${esc(p.id)}">${g.gym&&g.gym.id===p.id?'Your gym':'Make this my gym'}</button>`:''}</div>
-${p.cat==='gym'?`<div class="fb" style="margin-top:8px">${trainBtns(PLACES.gym.acts)}</div>`:p.cat==='park'?`<div class="fb" style="margin-top:8px">${trainBtns(PLACES.park.acts)}</div>`:''}`;sh.hidden=false;return true}
+${p.cat==='gym'?`<div class="fb" style="margin-top:8px">${trainBtns(PLACES.gym.acts)}</div>`:p.cat==='park'?`<div class="fb" style="margin-top:8px">${trainBtns(PLACES.park.acts)}</div>`:''}${p.custom?`<div class="fb" style="margin-top:8px"><button data-act="delplace" data-id="${esc(p.id)}">${M.delArm?'Tap again to delete':'Delete this place'}</button></div>`:''}`;sh.hidden=false;return true}
 if(sel.t==='p'){const k=sel.id,ll=placeLL(k),P0=PLACES[k]||{};
 const body=k==='home'?`<div class="fb" style="margin-top:12px"><button class="pri" data-act="sethome">${g.home?'Move Home to where I am':'Set Home to where I am'}</button>${g.home?`<button data-act="wp" data-t="p" data-id="home">Set waypoint</button>`:''}</div>`
 :k==='gym'&&!g.gym?`<p class="note" style="margin-top:10px">Tap any blue gym pin on the map and pick Make this my gym.</p><div class="fb">${trainBtns(PLACES.gym.acts)}</div>`
@@ -543,7 +567,7 @@ s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-if(a!=='delm')P.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;
+if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;
 if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
 else if(a==='closephone'){P.open=false;renderPhone()}
 else if(a==='phonehome'){P.app='home';P.edit=null;renderPhone()}
@@ -551,7 +575,7 @@ else if(a==='app'){if(el.dataset.app==='map'){P.open=false;renderPhone();M.open=
 if(P.app==='texts'){let ch=false;S.texts.forEach(x=>{if(!x.read){x.read=true;ch=true}});if(ch){commit();return}}renderPhone()}
 else if(a==='map'){if(REAL)startGPS();M.open=true;$('#mapv').hidden=false;renderMap()}
 else if(a==='closemap'){M.open=false;M.sel=null;$('#mapv').hidden=true;renderHUD()}
-else if(a==='sel'){M.sel={t:el.dataset.t,id};if(REAL&&G.big&&el.closest('#legend')){const m=M.sel.t==='m'&&mById(id),p=M.sel.t==='r'&&G.places.find(x=>x.id===id);const ll=m?placeLL(m.place):p?p.ll:M.sel.t==='p'?placeLL(id):null;if(ll){G.big.flyTo({center:ll,zoom:Math.max(G.big.getZoom(),14.5)});const mg=$('.mgrid');if(mg)mg.scrollTo({top:0,behavior:'smooth'})}}renderMap()}
+else if(a==='sel'){M.sel={t:el.dataset.t,id};if(REAL&&G.big&&el.closest('#legend')){const m=M.sel.t==='m'&&mById(id),p=M.sel.t==='r'&&PL().find(x=>x.id===id);const ll=m?placeLL(m.place):p?p.ll:M.sel.t==='p'?placeLL(id):null;if(ll){G.big.flyTo({center:ll,zoom:Math.max(G.big.getZoom(),14.5)});const mg=$('.mgrid');if(mg)mg.scrollTo({top:0,behavior:'smooth'})}}renderMap()}
 else if(a==='closesheet'){M.sel=null;renderMap()}
 else if(a==='wp'){setWP(el.dataset.t,id);if(M.open){M.open=false;M.sel=null;$('#mapv').hidden=true;renderHUD()}}
 else if(a==='done')complete(id);
@@ -569,10 +593,17 @@ if(!d||d.v!==1||!d.stats||!Array.isArray(d.missions)){help("That save code doesn
 if(!P.impArm){P.impArm=true;renderPhone();return}S=d;S.ts=Date.now();P.impArm=false;P.imp='';P.code='';tick();P.app='home';commit();help('Save loaded.')}
 else if(a==='gps'){startGPS()}
 else if(a==='reloadplaces'){loadPlaces(true)}
+else if(a==='addplace'){M.adding=true;M.sel=null;renderSheet()}
+else if(a==='canceladd'){M.adding=false;renderSheet()}
+else if(a==='addhere'){if(!G.pos){startGPS();help('Finding you.');return}if(G.big)G.big.jumpTo({center:G.pos,zoom:Math.max(G.big.getZoom(),16)})}
+else if(a==='delplace'){if(!M.delArm){M.delArm=true;renderSheet();return}M.delArm=false;S.custom=(S.custom||[]).filter(x=>x.id!==id);if(geo().gym&&geo().gym.id===id)geo().gym=null;if(S.wp&&S.wp.id===id)S.wp=null;M.sel=null;commit();help('Place deleted.')}
 else if(a==='sethome'){if(!G.pos){startGPS();help('Finding you. Try again in a few seconds.');return}geo().home=G.pos.slice();M.sel={t:'p',id:'home'};commit();help('Home set.');if(!G.places.length)loadPlaces()}
-else if(a==='setgym'){const p=G.places.find(x=>x.id===id);if(!p)return;geo().gym={id:p.id,name:p.name,ll:p.ll};M.sel={t:'p',id:'gym'};commit();help(p.name+' is your gym now.')}
+else if(a==='setgym'){const p=PL().find(x=>x.id===id);if(!p)return;geo().gym={id:p.id,name:p.name,ll:p.ll};M.sel={t:'p',id:'gym'};commit();help(p.name+' is your gym now.')}
 else if(a==='recenter'){if(!G.pos){startGPS();help('Finding you.');return}if(G.big)G.big.flyTo({center:G.pos,zoom:15})}
 else if(a==='passclose'){$('#pass').hidden=true}});
+document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const name=$('#p-name').value.trim();if(!name||!G.big)return;const c=G.big.getCenter();
+const it={id:'c'+Date.now().toString(36),cat:$('#p-cat').value,name:name.slice(0,50),ll:[+c.lng.toFixed(6),+c.lat.toFixed(6)],custom:true};(S.custom=S.custom||[]).push(it);
+if($('#p-gym').checked||false){geo().gym={id:it.id,name:it.name,ll:it.ll}}M.adding=false;M.sel={t:'r',id:it.id};commit();help(it.name+' added to your map.')});
 document.addEventListener('submit',e=>{if(e.target.id!=='mform')return;e.preventDefault();const g=s=>$(s).value.trim();const title=g('#f-title');if(!title)return;
 const from=g('#f-from')||'You';const data={title,from,c:(from[0]||'R').toUpperCase(),kind:$('#f-kind').value,reward:Math.max(0,Number($('#f-reward').value)||0),place:$('#f-place').value,daily:$('#f-daily').checked,due:$('#f-due').value};
 if(P.edit==='new')S.missions.push({id:'m'+Date.now().toString(36),done:'',...data});else{const m=mById(P.edit);if(m)Object.assign(m,data)}
