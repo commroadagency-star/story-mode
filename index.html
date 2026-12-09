@@ -453,7 +453,7 @@ try{const base=url.endsWith('/')?url:url+'/';const r=await fetch(base+'ai',{meth
 if(!r.ok)throw new Error(r.status===401?"Your key doesn't match the server.":d.error||('error '+r.status));
 const pl=cleanPlan(d);S.chat.push({r:'h',t:String(d.reply||'Got it.').slice(0,400),at:Date.now()});if(planEmpty(pl)){if(pl.memory)S.memory=pl.memory}else HAND.plan=pl}
 catch(e){S.chat.push({r:'h',t:"Couldn't reach the Handler. "+String(e.message||e).slice(0,200),at:Date.now(),err:true})}
-S.chat=S.chat.slice(-40);HAND.busy=false;commit()}
+S.chat=S.chat.slice(-40);HAND.busy=false;commit();sfx(HAND.plan?'ping':'back')}
 function planHTML(pl){const gname=x=>{const a=pl.ga.find(g=>g.ref===x);return a?a.title:(gById(x)||{}).title||''};const li=[];
 pl.ga.forEach(g=>li.push(`<li>New goal · ${HZ[g.horizon]}: <b style="display:inline;font:inherit;color:#fff">${esc(g.title)}</b>${g.parent?` <span class="note">(for ${esc(gname(g.parent))})</span>`:''}</li>`));
 pl.gu.forEach(u=>{const g=gById(u.id);li.push(`<li>${u.status==='done'?'Goal hit':u.status==='dropped'?'Drop goal':'Update goal'}: ${esc(u.title||g.title)}${u.horizon?' → '+HZ[u.horizon]:''}</li>`)});
@@ -491,12 +491,12 @@ function bumpStreak(){const t=today(),st=S.streak||(S.streak={n:0,last:''});if(s
 function streakNow(){const st=S.streak||{n:0,last:''};if(!st.last)return{n:0,risk:false};const d=dn(today())-dn(st.last);return{n:d<=1?st.n:0,risk:d===1&&st.n>0}}
 const fmtDur=ms=>{const t=Math.max(0,Math.floor(ms/1000)),h=Math.floor(t/3600),m=Math.floor(t%3600/60),x=t%60;return(h?h+':'+pad(m):m)+':'+pad(x)};
 let helpT;function help(msg){const h=$('#help');h.textContent=msg;h.hidden=false;clearTimeout(helpT);helpT=setTimeout(()=>h.hidden=true,3400)}
-let passT;function passed(m,x){x=x||{};const p=$('#pass');const sk=streakNow();
+let passT;function passed(m,x){x=x||{};sfx('pass');const p=$('#pass');const sk=streakNow();
 p.innerHTML=`<div class="pband"><div class="ptitle">Mission passed</div><div class="psub">${esc(m.title)}</div>
 <div class="pstats">${x.mins>=1?`<div><span>Time</span><b>${fmtDur(x.mins*60000)}</b></div>`:''}<div><span>RP</span><b style="color:#9fd4ff">+${x.gain||0}</b></div><div><span>Streak</span><b style="color:#ffb04a">${sk.n} day${sk.n===1?'':'s'}</b></div></div>
 ${x.bonus?`<div class="pbonus">Bonus +${x.bonus} RP</div>`:''}${x.ch?`<div class="pbonus" style="color:var(--green)">Daily challenge +${x.ch} RP</div>`:''}${m.reward>0?`<div class="ppot">Could pay up to ${money(m.reward)}</div>`:''}</div>`;
 p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>{p.hidden=true;if(rankQ)showRank()},4200)}
-function showRank(){const r=rankQ;if(!r)return;rankQ=0;const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle" style="background-image:linear-gradient(90deg,#7fc6ff,#3da5ff,#b45cff)">Rank up</div><div class="pstats"><div><span>New rank</span><b style="font-size:44px;color:#9fd4ff">${r}</b></div></div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
+function showRank(){const r=rankQ;if(!r)return;rankQ=0;sfx('rank');const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle" style="background-image:linear-gradient(90deg,#7fc6ff,#3da5ff,#b45cff)">Rank up</div><div class="pstats"><div><span>New rank</span><b style="font-size:44px;color:#9fd4ff">${r}</b></div></div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
 
 /* ---------- world map ---------- */
 let BASE='';
@@ -730,7 +730,7 @@ const rk=rankOf(S.rp||0);$('#rank').innerHTML=`<span class="rb" title="Rank">${r
 setInterval(()=>{if(S.active){const e=document.getElementById('tmr');if(e)e.textContent=fmtDur(Date.now()-S.active.start)}},1000);
 function renderFeed(){const list=S.texts.filter(x=>!x.read&&!x.rep&&!dismissed.has(x.id)).slice(0,1);
 $('#feed').innerHTML=list.map(x=>`<div class="card"><span class="pin ${x.kind}">${esc(x.c)}</span><div><div class="tn"><b>${esc(x.from)}</b><span>now</span></div><p>${esc(x.body)}</p><div class="chips">${x.mid?`<button data-act="reply" data-id="${x.id}" data-r="0">On my way</button>`:`<button data-act="reply" data-id="${x.id}" data-r="2">Bet</button>`}<button data-act="reply" data-id="${x.id}" data-r="1">Later</button></div></div></div>`).join('');
-list.forEach(x=>{if(!shown.has(x.id)){shown.add(x.id);setTimeout(()=>{dismissed.add(x.id);renderFeed()},7000)}})}
+list.forEach(x=>{if(!shown.has(x.id)){shown.add(x.id);if(FX.ctx&&FX.ctx.state==='running')sfx('ping');setTimeout(()=>{dismissed.add(x.id);renderFeed()},7000)}})}
 
 /* ---------- phone ---------- */
 function ago(t){const s=(Date.now()-t)/1000;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
@@ -759,7 +759,7 @@ return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h
 if(a==='wallet')return head('Wallet')+walletHTML();
 if(a==='handler')return handlerHTML();
 if(a==='goals')return goalsHTML();
-if(a==='settings')return head('Settings')+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
+if(a==='settings')return head('Settings')+`<div class="fb" style="margin-bottom:10px"><button data-act="togsnd">Sounds: ${FX.on?'On':'Off'}</button><button data-act="toghap">Vibration: ${FX.hap?'On':'Off'}</button></div><p class="note">If your iPhone's silent switch is on, you won't hear sounds. Taps you can feel depend on your iPhone's version.</p>`+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
 <ul class="note"><li>Stars are your heat: one for each overdue mission and each stat you've skipped for 2+ days.</li><li>Daily missions reset at midnight and text you in the morning.</li><li>Pink pin is story, black and pink is optional, purple is side.</li></ul>
 <h4>Move your save</h4><p class="note">Copy your save code here, then paste it into Load save on the new site.</p>
 <div class="fb"><button data-act="export">Copy save code</button></div>${P.code?`<textarea class="code" id="savecode" readonly aria-label="Your save code">${esc(P.code)}</textarea>`:''}
@@ -792,6 +792,33 @@ const palm=(px,py,sc,fl)=>`<g transform="translate(${px} ${py}) scale(${fl?-sc:s
 s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 
 /* ---------- events ---------- */
+/* ---------- sound + feel (original synth sounds, made on the phone, no files) ---------- */
+const FX={on:lsg('sm-sound')!=='off',hap:lsg('sm-haptic')!=='off',ctx:null,out:null};
+function ac(){try{if(!FX.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;FX.ctx=new C();const comp=FX.ctx.createDynamicsCompressor();comp.connect(FX.ctx.destination);FX.out=FX.ctx.createGain();FX.out.gain.value=.6;FX.out.connect(comp)}if(FX.ctx.state==='suspended')FX.ctx.resume();return FX.ctx}catch(e){return null}}
+function tone(f,t0,dur,o){o=o||{};const c=ac();if(!c)return;const t=c.currentTime+t0,os=c.createOscillator(),g=c.createGain();os.type=o.type||'sine';os.frequency.setValueAtTime(f,t);if(o.f2)os.frequency.exponentialRampToValueAtTime(o.f2,t+dur);
+g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(o.vol||.2,t+(o.att||.006));g.gain.exponentialRampToValueAtTime(.0001,t+dur);os.connect(g);g.connect(FX.out);os.start(t);os.stop(t+dur+.03)}
+function noise(t0,dur,o){o=o||{};const c=ac();if(!c)return;const n=Math.max(1,Math.floor(c.sampleRate*dur)),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
+const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=o.lp?'lowpass':'highpass';f.frequency.value=o.lp||o.hp||2500;const g=c.createGain();g.gain.value=o.vol||.15;s.connect(f);f.connect(g);g.connect(FX.out);s.start(c.currentTime+t0)}
+const SFX={
+tap:()=>{noise(0,.025,{vol:.28,hp:4000});tone(2200,0,.045,{vol:.1,f2:1100})},
+app:()=>{noise(0,.02,{vol:.2,hp:4500});tone(740,0,.06,{type:'triangle',vol:.18});tone(1110,.045,.09,{type:'triangle',vol:.15})},
+open:()=>{noise(0,.16,{vol:.1,hp:1500});tone(260,0,.15,{vol:.22,f2:620});tone(1240,.08,.1,{type:'triangle',vol:.1})},
+close:()=>{noise(0,.07,{vol:.08,hp:2200});tone(620,0,.12,{vol:.16,f2:280})},
+ping:()=>{tone(1318,0,.16,{vol:.16});tone(1975,.08,.32,{vol:.13})},
+send:()=>{noise(0,.12,{vol:.1,hp:3000});tone(420,0,.13,{vol:.15,f2:1500})},
+start:()=>{tone(55,0,.55,{vol:.4,f2:48});tone(220,0,.42,{type:'sawtooth',vol:.07,f2:440});tone(440,0,.42,{type:'triangle',vol:.12,f2:880});tone(1760,.34,.3,{vol:.12})},
+pass:()=>{tone(49,0,.9,{vol:.45,f2:41});[523,659,784,1047].forEach((f,i)=>tone(f,.02+i*.07,.75-i*.08,{type:'triangle',vol:.15}));tone(2093,.32,.5,{vol:.07});noise(0,.5,{vol:.05,hp:6000})},
+rank:()=>{[392,523,659,784,1047,1319].forEach((f,i)=>tone(f,i*.065,.32,{type:'square',vol:.05}));tone(1568,.42,.7,{vol:.13});tone(65,0,.6,{vol:.3,f2:55})},
+power:()=>{tone(140,0,.28,{type:'sawtooth',vol:.07,f2:700});tone(700,.2,.22,{type:'triangle',vol:.15});noise(.2,.1,{vol:.06,hp:5000})},
+cash:()=>{[1568,2093].forEach((f,i)=>tone(f,i*.06,.25,{type:'square',vol:.05}));noise(0,.06,{vol:.12,hp:6000})},
+back:()=>{tone(880,0,.06,{type:'triangle',vol:.12,f2:660})},
+err:()=>{tone(160,0,.2,{type:'square',vol:.07,f2:110})}};
+function sfx(n){if(!FX.on)return;try{SFX[n]&&SFX[n]()}catch(e){}}
+const hapEl=(()=>{try{const l=document.createElement('label');l.setAttribute('aria-hidden','true');l.style.cssText='position:fixed;left:-300px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden';const i=document.createElement('input');i.type='checkbox';i.setAttribute('switch','');i.tabIndex=-1;l.appendChild(i);document.body.appendChild(l);return l}catch(e){return null}})();
+function buzz(){if(!FX.hap)return;try{if(navigator.vibrate&&!/iPhone|iPad|iPod/.test(navigator.userAgent))navigator.vibrate(12);else if(hapEl)hapEl.click()}catch(e){}}
+const ACTFX={phone:()=>P.open?'close':'open',closephone:'close',phonehome:'back',app:'app',map:'open',closemap:'close',startm:'start',reply:'send',train:'power',abort:'err',planok:'cash',gdone:'cash',sel:'app',wp:'send',done:null,passclose:'tap'};
+document.addEventListener('click',e=>{if(!e.isTrusted)return;const b=e.target.closest('button,.filebtn,summary');if(!b||b.disabled)return;const a=b.dataset?b.dataset.act:'';buzz();
+let n=a in ACTFX?ACTFX[a]:'tap';if(typeof n==='function')n=n();if(n)sfx(n)},true);
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
 if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;if(a!=='liveoff')P.liveArm=false;if(a!=='gdel')P.gArm=false;
 if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
@@ -837,6 +864,8 @@ else if(a==='gedit'){P.gedit=id;renderPhone()}
 else if(a==='gdone'){const g=gById(id);if(g){g.status='done';g.doneOn=today();addRP(300);P.gedit=null;commit();help('Goal hit. +300 RP.');if(rankQ)setTimeout(showRank,800)}}
 else if(a==='greopen'){const g=gById(id);if(g){g.status='active';P.gedit=null;commit()}}
 else if(a==='gdel'){if(!P.gArm){P.gArm=true;renderPhone();return}P.gArm=false;S.goals=goals().filter(g=>g.id!==id);goals().forEach(g=>{if(g.parent===id)g.parent=null});S.missions.forEach(m=>{if(m.goal===id)m.goal=''});P.gedit=null;commit();help('Goal deleted.')}
+else if(a==='togsnd'){FX.on=!FX.on;lss('sm-sound',FX.on?'':'off');if(FX.on)sfx('app');renderPhone()}
+else if(a==='toghap'){FX.hap=!FX.hap;lss('sm-haptic',FX.hap?'':'off');if(FX.hap)buzz();renderPhone()}
 else if(a==='livenow'){liveSync()}
 else if(a==='liveoff'){if(!P.liveArm){P.liveArm=true;renderPhone();return}P.liveArm=false;lss('sm-live-url','');lss('sm-live-key','');LIVE.state='';if(S.pp&&S.pp.live)delete S.pp;commit();help('Live PayPal disconnected.')}
 else if(a==='passclose'){$('#pass').hidden=true;if(rankQ)setTimeout(showRank,200)}});
