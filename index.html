@@ -299,7 +299,7 @@ const skip=/bank|transfer|deposit|conversion|hold|authori|withdraw|reversal|refu
 const inc=mine.filter(x=>x.net>0&&(!x.status||/complet|clear|success/i.test(x.status))&&!skip.test(x.type)).slice(0,300).map(x=>({d:x.date,name:x.name.slice(0,50)||x.type.slice(0,50)||'Payment',type:x.type.slice(0,40),amt:Math.round(x.net*100)/100}));
 return{cur,balance:lastBal?lastBal.bal:null,balDate:lastBal?lastBal.date:mine[0].date,through:mine[0].date,from:mine[mine.length-1].date,tx:inc,imported:Date.now()}}
 function ppStats(){const pp=S.pp;if(!pp)return null;const t=today(),mo=t.slice(0,7),wk=dn(t)-6;let month=0,week=0,all=0;pp.tx.forEach(x=>{all+=x.amt;if(x.d.slice(0,7)===mo)month+=x.amt;if(dn(x.d)>=wk)week+=x.amt});return{month,week,all}}
-function hudMoney(){if(!S.pp)return'';const st=ppStats();return `<div class="cash" title="Made this month">${money(st.month)}</div>${S.pp.balance!=null?`<div class="bank" title="PayPal balance">${ic('bank',15)}${money(S.pp.balance)}</div>`:''}`}
+function hudMoney(){if(!S.pp)return'';const st=ppStats();return `${S.pp.manual?'':`<div class="cash" title="Made this month">${money(st.month)}</div>`}${S.pp.balance!=null?`<div class="bank" title="PayPal balance">${ic('bank',15)}${money(S.pp.balance)}</div>`:''}`}
 /* live PayPal through your private server (link + key stay on this phone) */
 const lsg=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};const lss=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const LIVE={state:'',at:0,msg:''};
@@ -315,10 +315,12 @@ const st={ok:'Live. Checked '+ago(LIVE.at)+(ago(LIVE.at)==='now'?'':' ago')+'.',
 return `<h4>Live PayPal</h4><p class="note">${esc(st)} PayPal can take up to 3 hours to show a new payment.</p><div class="fb"><button data-act="livenow">Refresh now</button><button data-act="liveoff">${P.liveArm?'Tap again to disconnect':'Disconnect'}</button></div>`}
 function walletHTML(){const pp=S.pp,log=S.log.slice(0,15);
 const done=`<h4>Missions finished</h4>${log.map(l=>`<div class="wl"><span>${esc(l.title)}<small>${esc(l.d)}</small></span><span class="dimv">${l.amt>0?'could pay '+money(l.amt):''}</span></div>`).join('')||'<p class="note">Finish a mission and it shows up here.</p>'}`;
+const balForm=lbl=>`<form id="bform" class="mf" style="margin-top:8px"><label>PayPal balance right now ($)<input id="b-val" type="number" step="0.01" min="0" inputmode="decimal" required placeholder="0.00"></label><div class="fb"><button class="pri" type="submit">${lbl}</button></div></form>`;
 const picker=lbl=>`<label class="filebtn">${lbl}<input type="file" id="ppfile" accept=".csv,text/csv,text/plain"></label>`;
-if(!pp)return `<div class="wcash dimv">$—</div>${liveHTML()}<h4>Or import a file</h4><p class="note">Connect PayPal to track the real money you make. Nothing gets charged and nothing is sent anywhere. The file stays on this phone.</p>
+if(!pp)return `<div class="wcash dimv">$—</div>${liveHTML()}<h4>Just show my balance for now</h4><p class="note">Type what PayPal shows. Live PayPal replaces it once it's on.</p>${balForm('Save balance')}<h4>Or import a file</h4><p class="note">Connect PayPal to track the real money you make. Nothing gets charged and nothing is sent anywhere. The file stays on this phone.</p>
 <ol class="note"><li>On paypal.com, open <b>Activity</b> and tap the <b>Download</b> button.</li><li>Pick <b>Custom</b>, choose <b>CSV</b>, pick a date range (up to 12 months), and download it.</li><li>Come back here and tap <b>Import PayPal file</b>.</li></ol><div class="fb">${picker('Import PayPal file')}</div>${done}`;
 const st=ppStats();
+if(pp.manual)return `<div class="wbank" style="font-size:54px;margin-top:6px">${pp.balance!=null?money(pp.balance):'$—'}</div><p class="note">PayPal balance you typed in on ${esc(pp.through)}. Live PayPal replaces this once it's on.</p>${balForm('Update balance')}<div class="fb" style="margin-top:8px"><button data-act="ppoff">${P.ppArm?'Tap again to remove':'Remove'}</button></div>${liveHTML()}${done}`;
 return `<div class="wrow"><div><div class="wcash">${money(st.month)}</div><p class="note">Made this month</p></div>${pp.balance!=null?`<div style="text-align:right"><div class="wbank">${money(pp.balance)}</div><p class="note">PayPal balance</p></div>`:''}</div>
 <p class="note">This week ${money(st.week)} · ${pp.live?'Last 60 days':'In the file'} ${money(st.all)} · ${pp.live?'Updates by itself.':'Up to '+esc(pp.through)+'. Import a newer file to update.'}</p>
 ${pp.live?'':`<div class="fb">${picker('Update with newer file')}<button data-act="ppoff">${P.ppArm?'Tap again to remove':'Remove PayPal data'}</button></div>`}${pp.live||lsg('sm-live-url')?liveHTML():`<details class="note" style="margin-top:10px"><summary>Make it live</summary>${liveHTML()}</details>`}
@@ -667,6 +669,8 @@ else if(a==='liveoff'){if(!P.liveArm){P.liveArm=true;renderPhone();return}P.live
 else if(a==='passclose'){$('#pass').hidden=true}});
 document.addEventListener('change',e=>{if(e.target.id!=='ppfile'||!e.target.files||!e.target.files[0])return;const f=e.target.files[0];const rd=new FileReader();
 rd.onload=()=>{try{const pp=readPayPal(String(rd.result));S.pp=pp;commit();help(`PayPal loaded: ${pp.tx.length} payments in.`)}catch(err){help("That file didn't look like a PayPal activity CSV.")}};rd.onerror=()=>help("Couldn't read that file.");rd.readAsText(f)});
+document.addEventListener('submit',e=>{if(e.target.id!=='bform')return;e.preventDefault();const v=num($('#b-val').value);if(v===null)return;
+if(S.pp&&S.pp.live){help('Live PayPal is already on.');return}S.pp={cur:'USD',balance:Math.round(v*100)/100,tx:[],through:today(),from:today(),manual:true,imported:Date.now()};commit();help('Balance saved.')});
 document.addEventListener('submit',e=>{if(e.target.id!=='lform')return;e.preventDefault();const u=$('#l-url').value.trim(),k=$('#l-key').value;
 if(!/^https:\/\/[^\s]+$/.test(u)){help('The link needs to start with https://');return}lss('sm-live-url',u);lss('sm-live-key',k);LIVE.state='';renderPhone();liveSync()});
 document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const name=$('#p-name').value.trim();if(!name||!G.big)return;const c=G.big.getCenter();
