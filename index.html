@@ -29,7 +29,7 @@ html,body{height:100%}
 body{margin:0;background:var(--night);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
-#app{position:relative;height:100%;overflow:hidden}
+#app{position:relative;height:100%;overflow:hidden;overflow:clip}
 #scene{position:absolute;inset:0;width:100%;height:100%}
 #bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 62%;opacity:0;transition:opacity 1.2s;transform-origin:50% 62%;animation:kb 40s ease-in-out infinite alternate}
 #bgimg.on{opacity:1}
@@ -222,6 +222,25 @@ button{cursor:pointer}
 .pstats b{font:800 26px/1 'Barlow Condensed',sans-serif}
 .pbonus{margin-top:10px;font:800 20px/1 'Barlow Condensed',sans-serif;color:#ffd23d}
 @media(max-height:720px){#hub{top:calc(var(--st) + 140px);gap:7px}.mc{padding:12px}.mtitle{font-size:26px;margin:6px 0 8px}.mmeta{margin-bottom:8px}.chal{display:none}}
+.gchip{display:flex;align-items:center;gap:6px;margin:-4px 0 12px;font-size:13px;color:#ffd84a;overflow:hidden}
+.gchip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chat{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.msg{max-width:88%;padding:9px 12px;border-radius:14px;font-size:15px;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.mine{align-self:flex-end;background:var(--pink);color:#14091a;border-radius:14px 4px 14px 14px;font-weight:600}
+.msg.hnd{align-self:flex-start;background:#1d2138;border-radius:4px 14px 14px 14px}
+.msg.err{background:#3a1a24;color:#ffb3b3}
+.hin{width:100%;min-height:96px;font-size:16px;color:#fff;background:#1a1e34;border:1px solid rgba(255,255,255,.2);border-radius:12px;padding:10px;resize:vertical}
+.plan{border:1px solid rgba(255,216,74,.4);border-radius:14px;padding:12px;margin:10px 0;background:rgba(255,216,74,.06)}
+.plan b{display:block;font:800 20px/1 'Barlow Condensed',sans-serif;color:#ffd84a;margin-bottom:8px}
+.plan li{font-size:14px;margin-bottom:5px}
+.plan ul{margin:0 0 10px;padding-left:18px}
+.grow{padding:10px 0;border-bottom:1px solid rgba(255,255,255,.07)}
+.grow .mt{display:block;width:100%;border:0;background:none;padding:0;text-align:left}
+.grow b{font-weight:700;font-size:15px}
+.grow .s{display:block;font-size:13px;color:var(--dim);margin-top:2px}
+.gbar{height:6px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:7px;overflow:hidden}
+.gbar i{display:block;height:100%;background:linear-gradient(90deg,#ffd84a,#ff9a4a)}
+.grow.done b{text-decoration:line-through;opacity:.6}
 @media(min-width:720px){#vitals{width:230px}#obj{bottom:calc(var(--sb) + 30px);width:min(520px,calc(100% - 520px))}#mini{width:230px}.frame{height:156px}#feed{top:calc(var(--st) + 12px)}#help{bottom:calc(var(--sb) + 84px)}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -286,6 +305,8 @@ play:'<path fill="currentColor" d="M7 4.5v15l12.5-7.5z"/>',
 flame:'<path fill="currentColor" d="M12.5 2c.6 3.2-1.3 4.8-2.9 6.5C8 10.2 6.5 11.9 6.5 14.6A5.5 5.5 0 0 0 12 20.2a5.5 5.5 0 0 0 5.5-5.6c0-2.4-1.1-3.7-2-4.9-.3 1.3-.9 2.2-1.9 2.6.6-3.3-.2-6.8-1.1-10.3z"/>',
 check:'<path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.5l4.8 4.8L19.5 7"/>',
 spark:'<path fill="currentColor" d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/>',
+headset:'<path fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13" width="5" height="7" rx="2" fill="currentColor"/><rect x="16.5" y="13" width="5" height="7" rx="2" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M19 20c0 1.5-2 2-5 2"/>',
+flag:'<path fill="currentColor" d="M5 2h2v20H5zM8 3h11l-2.5 4.5L19 12H8z"/>',
 hg:'<path fill="currentColor" d="M6 2h12v2h-1.2c0 3.3-2 5.2-3.6 6v.1c1.6.8 3.6 2.7 3.6 6V20H18v2H6v-2h1.2v-3.9c0-3.3 2-5.2 3.6-6V10C9.2 9.2 7.2 7.3 7.2 4H6zm3.2 2c0 2.4 1.5 3.9 2.8 4.6 1.3-.7 2.8-2.2 2.8-4.6z"/>'};
 const ic=(n,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" aria-hidden="true">${I[n]}</svg>`;
 
@@ -293,7 +314,7 @@ const STAT={str:{n:'Strength',hex:'#ff3d9a',ic:'heart',acts:['Log lift']},car:{n
 const PLACES={home:{n:'Home',x:240,y:360,c:'#2fe0d0',ic:'house',d:'Your safehouse. Teal is your own stuff.'},gym:{n:'Gym',x:420,y:240,c:'#3da5ff',ic:'dumbbell',d:'Lift for Strength, hit the bag for Cardio.',acts:[['str','Log lift'],['car','Log boxing']]},park:{n:'Park',x:120,y:180,c:'#9b5cff',ic:'run',d:'Running loop. Builds Cardio.',acts:[['car','Log run']]},store:{n:'Store',x:480,y:420,c:'#eef0f7',ic:'bag',d:'Furniture and big stores.'},grocery:{n:'Grocery',x:360,y:480,c:'#eef0f7',ic:'bag',d:'Groceries and snacks.'},barber:{n:'Barber',x:300,y:180,c:'#ff8a3d',ic:'scissors',d:'Haircuts.'},bank:{n:'Bank',x:540,y:300,c:'#57e389',ic:'bank',d:'Money moves.'},gas:{n:'Gas station',x:180,y:480,c:'#3da5ff',ic:'fuel',d:'Fill up the car.'},clothes:{n:'Clothing',x:480,y:120,c:'#ff8a3d',ic:'shirt',d:'Fits and shoes.'}};
 const KIND={story:'Story mission',optional:'Optional mission',side:'Side activity',coach:'Coach'};
 const LINES={m1:"Need today's post up before you hit the gym.",m2:"Got a hot take today? Film the debate.",m3:"Chat's asking if you're going live.",m4:"Rise and grind. Shower, get dressed, get moving."};
-const APPS=[{id:'texts',n:'Texts',ic:'chat',bg:'linear-gradient(160deg,#3ee08f,#12a36a)'},{id:'missions',n:'Missions',ic:'target',bg:'linear-gradient(160deg,#ff5fae,#d81b74)'},{id:'fitness',n:'Fitness',ic:'pulse',bg:'linear-gradient(160deg,#a875ff,#6a2fd6)'},{id:'wallet',n:'Wallet',ic:'cash',bg:'linear-gradient(160deg,#4fe07a,#1c8f48)'},{id:'map',n:'Map',ic:'pin',bg:'linear-gradient(160deg,#4cb6ff,#1e6fd6)'},{id:'settings',n:'Settings',ic:'gear',bg:'linear-gradient(160deg,#8a90a8,#4a4f66)'}];
+const APPS=[{id:'handler',n:'Handler',ic:'headset',bg:'linear-gradient(160deg,#ffb04a,#e0571b)'},{id:'goals',n:'Goals',ic:'flag',bg:'linear-gradient(160deg,#ffd84a,#c99a12)'},{id:'texts',n:'Texts',ic:'chat',bg:'linear-gradient(160deg,#3ee08f,#12a36a)'},{id:'missions',n:'Missions',ic:'target',bg:'linear-gradient(160deg,#ff5fae,#d81b74)'},{id:'fitness',n:'Fitness',ic:'pulse',bg:'linear-gradient(160deg,#a875ff,#6a2fd6)'},{id:'wallet',n:'Wallet',ic:'cash',bg:'linear-gradient(160deg,#4fe07a,#1c8f48)'},{id:'map',n:'Map',ic:'pin',bg:'linear-gradient(160deg,#4cb6ff,#1e6fd6)'},{id:'settings',n:'Settings',ic:'gear',bg:'linear-gradient(160deg,#8a90a8,#4a4f66)'}];
 
 function newGame(){const t=ymd();return{v:1,ts:0,day:null,cash:0,
 stats:{str:{pts:0,win:0,wd:'',last:t,dec:0},car:{pts:0,win:0,wd:'',last:t,dec:0},foc:{pts:0,win:0,wd:'',last:t,dec:0}},rp:0,streak:{n:0,last:''},active:null,chal:null,pick:null,mig3:true,
@@ -386,7 +407,7 @@ S.day=t;saveLocal();return true}
 function setWP(t,id){if(t==='r'){const p=PL().find(x=>x.id===id);if(!p)return;S.wp={t,id,name:p.name,ll:p.ll,cat:p.cat}}else S.wp={t,id};commit();updateRoute();help(t==='m'?'Waypoint set. Follow the pink line.':'Waypoint set to '+(t==='r'?S.wp.name:placeName(id))+'.')}
 function target(){const w=S.wp;if(!w)return null;if(w.t==='m'){const m=mById(w.id);if(!m||isDone(m))return null;return{...(PLACES[m.place]||PLACES.store),key:m.place,n:placeName(m.place),label:m.title,ll:placeLL(m.place)}}if(w.t==='r')return{...PLACES.store,key:'r',n:w.name,label:w.name,ll:w.ll};return PLACES[w.id]?{...PLACES[w.id],key:w.id,n:placeName(w.id),label:placeName(w.id),ll:placeLL(w.id)}:null}
 
-function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=today();S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today()});S.log=S.log.slice(0,40);
+function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=today();S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today(),g:m.goal||''});S.log=S.log.slice(0,400);
 let mins=0;if(S.active&&S.active.id===id){mins=(Date.now()-S.active.start)/60000;S.active=null;
 if(mins>=10){const st=S.stats.foc,w=win('foc'),add=Math.min(100-w,Math.round(mins/25*50));if(add>0){st.win=w+add;st.wd=today();st.pts=Math.min(400,st.pts+add*.24);st.last=today()}}}
 const gain=RPK[m.kind]||80;addRP(gain);bumpStreak();const ch=chalCheck('mission',{kind:m.kind,mins});if(ch)addRP(ch);
@@ -397,6 +418,64 @@ const add=Math.min(50,100-w),L=lvl(st.pts);st.win=w+add;st.wd=today();st.pts=Mat
 const L2=lvl(st.pts);const lb=label.replace('Log ','');help(L2>L?`${STAT[k].n} increased. Level ${L2}. +80 RP`:`${lb[0].toUpperCase()+lb.slice(1)} logged. +80 RP. ${STAT[k].n} window ${st.win}%.`)}
 
 const RPK={story:150,optional:100,side:60};
+/* ---------- goals: life, year, month, week ---------- */
+const HZ={life:'Life',year:'This year',month:'This month',week:'This week'},HZO=['life','year','month','week'];
+const goals=()=>S.goals||(S.goals=[]);const gById=id=>goals().find(g=>g.id===id);
+function goalChain(id){const out=[];let g=gById(id),n=0;while(g&&n<5){out.unshift(g);g=g.parent?gById(g.parent):null;n++}return out}
+function goalStats(g){const kids=goals().filter(x=>x.parent===g.id&&x.status!=='dropped'),kd=kids.filter(x=>x.status==='done').length,t=today();
+const since={week:dn(t)-6,month:dn(t.slice(0,7)+'-01'),year:dn(t.slice(0,4)+'-01-01'),life:-1e9}[g.horizon];const runs=S.log.filter(l=>l.g===g.id&&dn(l.d)>=since).length;
+const linked=S.missions.filter(m=>m.goal===g.id).length;return{kids:kids.length,kd,runs,linked}}
+const rid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+/* ---------- the Handler: talk, and it builds goals + missions ---------- */
+const HAND={busy:false,plan:null};
+function cleanPlan(d){const okH=h=>HZO.includes(h);const PL=Object.keys(PLACES);const str=(x,n)=>String(x||'').trim().slice(0,n);
+const ga=(d.goals_add||[]).filter(g=>g&&g.title&&okH(g.horizon)).map(g=>({ref:str(g.ref,20)||rid('r'),title:str(g.title,70),horizon:g.horizon,parent:str(g.parent,40),why:str(g.why,140)}));
+const refs=new Set(ga.map(g=>g.ref));const gref=x=>x&&(refs.has(x)||gById(x))?x:'';
+const gu=(d.goals_update||[]).filter(g=>g&&gById(g.id)).map(g=>({id:g.id,title:g.title?str(g.title,70):'',horizon:okH(g.horizon)?g.horizon:'',status:['active','done','dropped'].includes(g.status)?g.status:'',parent:gref(g.parent)}));
+const ma=(d.missions_add||[]).filter(m=>m&&m.title).map(m=>({title:str(m.title,60),from:str(m.from,20)||'Handler',kind:['story','optional','side'].includes(m.kind)?m.kind:'story',daily:!!m.daily,due:/^\d{1,2}:\d{2}$/.test(m.due||'')?m.due.padStart(5,'0'):'',place:PL.includes(m.place)?m.place:'home',reward:Math.max(0,Number(m.reward)||0),goal:gref(m.goal)}));
+const mu=(d.missions_update||[]).filter(m=>m&&mById(m.id)).map(m=>({id:m.id,remove:!!m.remove,title:m.title?str(m.title,60):'',due:/^\d{1,2}:\d{2}$/.test(m.due||'')?m.due.padStart(5,'0'):(m.due===''?'':null),daily:typeof m.daily==='boolean'?m.daily:null,kind:['story','optional','side'].includes(m.kind)?m.kind:'',goal:gref(m.goal)}));
+ga.forEach(g=>{g.parent=gref(g.parent)});return{ga,gu,ma,mu,memory:str(d.memory,800)}}
+const planEmpty=pl=>!pl||!(pl.ga.length||pl.gu.length||pl.ma.length||pl.mu.length);
+function applyPlan(pl){const map={};pl.ga.forEach(g=>map[g.ref]=rid('g'));const res=x=>x?(map[x]||x):'';
+pl.ga.forEach(g=>goals().push({id:map[g.ref],title:g.title,horizon:g.horizon,parent:res(g.parent)||null,why:g.why,status:'active',created:today()}));
+pl.gu.forEach(u=>{const g=gById(u.id);if(!g)return;if(u.title)g.title=u.title;if(u.horizon)g.horizon=u.horizon;if(u.status){g.status=u.status;if(u.status==='done'){g.doneOn=today();addRP(300)}}if(u.parent)g.parent=res(u.parent)});
+pl.ma.forEach(m=>S.missions.push({id:rid('m'),c:(m.from[0]||'H').toUpperCase(),from:m.from,title:m.title,kind:m.kind,reward:m.reward,place:m.place,daily:m.daily,due:m.due,goal:res(m.goal),done:''}));
+pl.mu.forEach(u=>{if(u.remove){S.missions=S.missions.filter(m=>m.id!==u.id);if(S.active&&S.active.id===u.id)S.active=null;return}const m=mById(u.id);if(!m)return;if(u.title)m.title=u.title;if(u.due!==null)m.due=u.due;if(u.daily!==null)m.daily=u.daily;if(u.kind)m.kind=u.kind;if(u.goal)m.goal=res(u.goal)});
+if(pl.memory)S.memory=pl.memory}
+async function askHandler(text){const url=lsg('sm-live-url'),key=lsg('sm-live-key');S.chat=S.chat||[];
+if(!url||!key){S.chat.push({r:'h',t:'Connect your private server first: Wallet, then Live PayPal. Same link and key.',at:Date.now(),err:true});commit();return}
+HAND.busy=true;HAND.plan=null;S.chat.push({r:'me',t:text.slice(0,2000),at:Date.now()});saveLocal();renderPhone();
+const ctx={today:today(),time:clock(new Date()),weekday:new Date().toLocaleDateString('en-US',{weekday:'long'}),memory:S.memory||'',
+goals:goals().filter(g=>g.status!=='dropped').map(g=>({id:g.id,title:g.title,horizon:g.horizon,parent:g.parent||'',status:g.status})),
+missions:S.missions.map(m=>({id:m.id,title:m.title,kind:m.kind,daily:!!m.daily,due:m.due||'',goal:m.goal||'',done_today:isDone(m)})),
+levels:{strength:lvl(S.stats.str.pts),cardio:lvl(S.stats.car.pts),focus:lvl(S.stats.foc.pts)},streak:streakNow().n,recent_chat:S.chat.slice(-7,-1).map(c=>(c.r==='me'?'Player: ':'Handler: ')+c.t)};
+try{const base=url.endsWith('/')?url:url+'/';const r=await fetch(base+'ai',{method:'POST',headers:{'X-Key':key,'Content-Type':'application/json'},body:JSON.stringify({text,context:ctx})});const d=await r.json().catch(()=>({}));
+if(!r.ok)throw new Error(r.status===401?"Your key doesn't match the server.":d.error||('error '+r.status));
+const pl=cleanPlan(d);S.chat.push({r:'h',t:String(d.reply||'Got it.').slice(0,400),at:Date.now()});if(planEmpty(pl)){if(pl.memory)S.memory=pl.memory}else HAND.plan=pl}
+catch(e){S.chat.push({r:'h',t:"Couldn't reach the Handler. "+String(e.message||e).slice(0,200),at:Date.now(),err:true})}
+S.chat=S.chat.slice(-40);HAND.busy=false;commit()}
+function planHTML(pl){const gname=x=>{const a=pl.ga.find(g=>g.ref===x);return a?a.title:(gById(x)||{}).title||''};const li=[];
+pl.ga.forEach(g=>li.push(`<li>New goal · ${HZ[g.horizon]}: <b style="display:inline;font:inherit;color:#fff">${esc(g.title)}</b>${g.parent?` <span class="note">(for ${esc(gname(g.parent))})</span>`:''}</li>`));
+pl.gu.forEach(u=>{const g=gById(u.id);li.push(`<li>${u.status==='done'?'Goal hit':u.status==='dropped'?'Drop goal':'Update goal'}: ${esc(u.title||g.title)}${u.horizon?' → '+HZ[u.horizon]:''}</li>`)});
+pl.ma.forEach(m=>li.push(`<li>New mission: ${esc(m.title)} <span class="note">· ${KIND[m.kind]}${m.daily?' · daily':''}${m.due?' · by '+fmtT(m.due):''}${m.goal?' · for '+esc(gname(m.goal)):''}</span></li>`));
+pl.mu.forEach(u=>{const m=mById(u.id);li.push(`<li>${u.remove?'Remove mission':'Change mission'}: ${esc(u.title||m.title)}${u.due?' · by '+fmtT(u.due):''}</li>`)});
+return `<div class="plan"><b>Handler's plan</b><ul>${li.join('')}</ul><div class="fb"><button class="pri" data-act="planok">Lock it in</button><button data-act="planno">Not that</button></div></div>`}
+function handlerHTML(){const ch=(S.chat||[]).slice(-14);
+return head('Handler')+`<div class="chat">${ch.length?ch.map(c=>`<div class="msg ${c.r==='me'?'mine':'hnd'}${c.err?' err':''}">${esc(c.t)}</div>`).join(''):`<div class="msg hnd">Talk to me. Tell me your big goals for life, this year and this month, and what you've got going on today. I'll turn it into goals and missions. Tap the mic on your keyboard to just talk.</div>`}${HAND.busy?'<div class="msg hnd">Handler is typing…</div>':''}</div>
+${HAND.plan?planHTML(HAND.plan):''}<form id="hform" class="mf"><textarea id="hin" class="hin" placeholder="What's the move? Goals, plans, what you've got today…" ${HAND.busy?'disabled':''}></textarea><div class="fb"><button class="pri" type="submit" ${HAND.busy?'disabled':''}>Send</button></div></form>`}
+function goalForm(g){const isNew=!g;g=g||{title:'',horizon:'month',parent:'',why:''};const bigger=x=>HZO.indexOf(x.horizon)<HZO.indexOf(g.horizon||'week')&&x.status==='active'&&x.id!==g.id;
+return head(isNew?'New goal':'Edit goal')+`<form id="gform" class="mf"><label>Goal<input id="g-title" required maxlength="70" value="${esc(g.title)}" placeholder="Grow NSY to 100K followers"></label>
+<div class="two"><label>When<select id="g-hz">${HZO.map(h=>`<option value="${h}" ${g.horizon===h?'selected':''}>${HZ[h]}</option>`).join('')}</select></label><label>Part of<select id="g-parent"><option value="">Nothing bigger</option>${goals().filter(bigger).map(x=>`<option value="${esc(x.id)}" ${g.parent===x.id?'selected':''}>${esc(HZ[x.horizon]+': '+x.title)}</option>`).join('')}</select></label></div>
+<label>Why it matters<input id="g-why" maxlength="140" value="${esc(g.why||'')}" placeholder="Optional"></label>
+<div class="fb"><button class="pri" type="submit">Save</button><button type="button" data-act="cancel">Cancel</button></div>
+${isNew?'':`<div class="fb">${g.status==='done'?`<button type="button" data-act="greopen" data-id="${esc(g.id)}">Not done yet</button>`:`<button type="button" data-act="gdone" data-id="${esc(g.id)}">Goal hit</button>`}<button type="button" data-act="gdel" data-id="${esc(g.id)}">${P.gArm?'Tap again to delete':'Delete'}</button></div>`}</form>`}
+function goalsHTML(){if(P.gedit)return goalForm(P.gedit==='new'?null:gById(P.gedit));const all=goals();
+const row=g=>{const st=goalStats(g),pct=st.kids?Math.round(st.kd/st.kids*100):null,ch=goalChain(g.parent||'').map(x=>x.title).join(' › ');
+return `<div class="grow${g.status==='done'?' done':''}"><button class="mt" data-act="gedit" data-id="${esc(g.id)}"><b>${esc(g.title)}</b><span class="s">${ch?'For '+esc(ch)+' · ':''}${st.kids?`${st.kd}/${st.kids} goals hit · `:''}${st.runs} mission${st.runs===1?'':'s'} done ${g.horizon==='life'?'so far':HZ[g.horizon].toLowerCase()}${st.linked?` · ${st.linked} linked`:''}</span>${pct!==null?`<span class="gbar"><i style="width:${pct}%"></i></span>`:''}</button></div>`};
+const act=all.filter(g=>g.status==='active'),done=all.filter(g=>g.status==='done');
+return head('Goals','<button class="add" data-act="gnew">+ New</button>')+(act.length?HZO.map(h=>{const l=act.filter(g=>g.horizon===h);return l.length?`<h4>${HZ[h]}</h4>${l.map(row).join('')}`:''}).join(''):`<p class="note">No goals yet. Open the Handler and tell it what you're going for, or tap + New.</p>`)
++(done.length?`<details class="note" style="margin-top:12px"><summary>Goals hit (${done.length})</summary>${done.map(row).join('')}</details>`:'')
++`<h4>What the Handler knows about you</h4><form id="memform" class="mf"><textarea id="mem" class="hin" maxlength="800" placeholder="Empty for now. It fills in as you talk to the Handler.">${esc(S.memory||'')}</textarea><div class="fb"><button type="submit">Save notes</button></div></form>`}
 function rankOf(rp){let r=1,need=500,acc=0;while(rp>=acc+need){acc+=need;r++;need+=250}return{r,into:rp-acc,need}}
 let rankQ=0;function addRP(n){const b=rankOf(S.rp||0).r;S.rp=(S.rp||0)+n;const a=rankOf(S.rp).r;if(a>b)rankQ=a}
 const CH=[{id:'early',t:'Finish a story mission before noon',rp:200},{id:'sweep',t:'Finish every daily mission',rp:300},{id:'double',t:'Log a workout and finish a story mission',rp:200},{id:'deep',t:'Stay locked in one mission for 45+ minutes',rp:250},{id:'gym2',t:'Log 2 workouts',rp:150}];
@@ -639,7 +718,7 @@ renderHub();renderMini()}
 function renderHub(){const h=$('#hub');if(!h)return;const a=S.active&&mById(S.active.id);if(S.active&&(!a||isDone(a)))S.active=null;
 const dailies=S.missions.filter(m=>m.daily),doneN=dailies.filter(isDone).length,open=openM().sort(prio);
 const pk=S.pick&&mById(S.pick);const pick=a||(pk&&!isDone(pk)?pk:open[0]);const sk=streakNow(),c=chal(),cd=CH.find(z=>z.id===c.id);
-const meta=m=>`<div class="mmeta">${pinHTML(m,false)}<span>${esc(m.from)} · ${KIND[m.kind]} · <b style="color:#9fd4ff">+${RPK[m.kind]||80} RP</b>${pot(m)}</span></div>`;
+const meta=m=>`<div class="mmeta">${pinHTML(m,false)}<span>${esc(m.from)} · ${KIND[m.kind]} · <b style="color:#9fd4ff">+${RPK[m.kind]||80} RP</b>${pot(m)}</span></div>${m.goal&&gById(m.goal)?`<div class="gchip">${ic('flag',12)}<span>${esc(goalChain(m.goal).map(g=>g.title).join(' › '))}</span></div>`:''}`;
 let card;
 if(S.active&&a)card=`<div class="mc live"><div class="mk1"><span>Mission in progress</span><span class="tmr" id="tmr">${fmtDur(Date.now()-S.active.start)}</span></div><div class="mtitle">${esc(a.title)}</div>${meta(a)}<div class="fb"><button class="pri big" data-act="done" data-id="${esc(a.id)}">${ic('check',18)} Mission passed</button><button data-act="abort">Abort</button></div></div>`;
 else if(pick)card=`<div class="mc"><div class="mk1"><span>Next mission</span>${pick.due?`<span class="${late(pick)?'late':''}">${ic('hg',13)} ${late(pick)?'Late, was due':'Due by'} ${fmtT(pick.due)}</span>`:''}</div><div class="mtitle">${esc(pick.title)}</div>${meta(pick)}<div class="fb"><button class="pri big" data-act="startm" data-id="${esc(pick.id)}">${ic('play',18)} Start mission</button></div></div>`;
@@ -662,6 +741,7 @@ function mform(){const m=P.edit==='new'?{title:'',from:'',kind:'story',reward:0,
 return head(P.edit==='new'?'New mission':'Edit mission')+`<form id="mform" class="mf"><label>Mission<input id="f-title" required maxlength="60" value="${esc(m.title)}" placeholder="What needs doing"></label><label>From<input id="f-from" maxlength="20" value="${esc(m.from)}" placeholder="Who it's for, like NSY"></label>
 <div class="two"><label>Type<select id="f-kind">${['story','optional','side'].map(k=>`<option value="${k}" ${m.kind===k?'selected':''}>${{story:'Story (pink)',optional:'Optional',side:'Side (purple)'}[k]}</option>`).join('')}</select></label><label>Could pay $<input id="f-reward" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${esc(m.reward)}"></label></div>
 <div class="two"><label>Where<select id="f-place">${Object.keys(PLACES).map(k=>`<option value="${k}" ${m.place===k?'selected':''}>${PLACES[k].n}</option>`).join('')}</select></label><label>Due by<input id="f-due" type="time" value="${esc(m.due)}"></label></div>
+${goals().some(g=>g.status==='active')?`<label>Pushes goal<select id="f-goal"><option value="">None</option>${goals().filter(g=>g.status==='active').map(g=>`<option value="${esc(g.id)}" ${m.goal===g.id?'selected':''}>${esc(HZ[g.horizon]+': '+g.title)}</option>`).join('')}</select></label>`:''}
 <label class="ck"><input id="f-daily" type="checkbox" ${m.daily?'checked':''}> Repeats every day</label>
 <div class="fb"><button type="submit" class="pri">Save</button><button type="button" data-act="cancel">Cancel</button>${P.edit!=='new'?`<button type="button" data-act="delm" data-id="${esc(m.id)}">${P.delArm?'Tap again to delete':'Delete'}</button>`:''}</div></form>`}
 function phoneHTML(){const a=P.app;
@@ -677,6 +757,8 @@ return `<div class="fit">${ring(k)}<div><div class="fn"><b>${STAT[k].n}</b><span
 if(a==='missions'){if(P.edit)return mform();const tm=S.missions.filter(m=>m.daily),oo=S.missions.filter(m=>!m.daily&&!m.done),dn_=S.missions.filter(m=>!m.daily&&m.done);
 return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h4>Every day</h4>${tm.map(mrow).join('')||'<p class="note">None yet.</p>'}<h4>One-time</h4>${oo.map(mrow).join('')||'<p class="note">None open.</p>'}${dn_.length?`<h4>Finished</h4>${dn_.map(mrow).join('')}`:''}<p class="note" style="margin-top:12px">Tap a mission to edit it.</p>`}
 if(a==='wallet')return head('Wallet')+walletHTML();
+if(a==='handler')return handlerHTML();
+if(a==='goals')return goalsHTML();
 if(a==='settings')return head('Settings')+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
 <ul class="note"><li>Stars are your heat: one for each overdue mission and each stat you've skipped for 2+ days.</li><li>Daily missions reset at midnight and text you in the morning.</li><li>Pink pin is story, black and pink is optional, purple is side.</li></ul>
 <h4>Move your save</h4><p class="note">Copy your save code here, then paste it into Load save on the new site.</p>
@@ -685,7 +767,7 @@ if(a==='settings')return head('Settings')+`<p class="note"><b style="color:#fff"
 <div class="fb"><button data-act="import">${P.impArm?'Tap again to replace your save':'Load save'}</button></div>
 <h4>Start over</h4><div class="fb"><button data-act="reset">${P.resetArm?'Tap again to wipe your save':'Reset game'}</button></div>`;
 return ''}
-function renderPhone(){$('#phone').hidden=!P.open;$('#scrim').hidden=!P.open;if(!P.open)return;$('#screen').classList.toggle('appmode',P.app!=='home');$('#ptime').textContent=clock(new Date());$('#pbody').innerHTML=phoneHTML()}
+function renderPhone(){$('#phone').hidden=!P.open;$('#scrim').hidden=!P.open;if(!P.open)return;$('#screen').classList.toggle('appmode',P.app!=='home');$('#ptime').textContent=clock(new Date());$('#pbody').innerHTML=phoneHTML();if(P.app==='handler'){const b=$('#pbody');b.scrollTop=b.scrollHeight}$('#app').scrollTop=0;$('#app').scrollLeft=0}
 
 function renderAll(){renderHUD();renderFeed();if(M.open)renderMap();renderPhone()}
 
@@ -711,11 +793,11 @@ s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;if(a!=='liveoff')P.liveArm=false;
+if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;if(a!=='liveoff')P.liveArm=false;if(a!=='gdel')P.gArm=false;
 if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
 else if(a==='closephone'){P.open=false;renderPhone()}
-else if(a==='phonehome'){P.app='home';P.edit=null;renderPhone()}
-else if(a==='app'){if(el.dataset.app==='map'){P.open=false;renderPhone();M.open=true;$('#mapv').hidden=false;renderMap();return}P.app=el.dataset.app;P.edit=null;
+else if(a==='phonehome'){P.app='home';P.edit=null;P.gedit=null;renderPhone()}
+else if(a==='app'){if(el.dataset.app==='map'){P.open=false;renderPhone();M.open=true;$('#mapv').hidden=false;renderMap();return}P.app=el.dataset.app;P.edit=null;P.gedit=null;
 if(P.app==='texts'){let ch=false;S.texts.forEach(x=>{if(!x.read){x.read=true;ch=true}});if(ch){commit();return}}renderPhone()}
 else if(a==='map'){if(REAL)startGPS();M.open=true;$('#mapv').hidden=false;renderMap()}
 else if(a==='closemap'){M.open=false;M.sel=null;$('#mapv').hidden=true;renderHUD()}
@@ -728,7 +810,7 @@ else if(a==='reply'){const x=S.texts.find(t=>t.id===id);if(!x)return;const r=el.
 if(r==='0'&&x.mid&&mById(x.mid)&&!isDone(mById(x.mid))){S.wp={t:'m',id:x.mid};help('Waypoint set. Follow the pink line.')}commit()}
 else if(a==='newm'){P.edit='new';renderPhone()}
 else if(a==='editm'){P.edit=id;P.app='missions';renderPhone()}
-else if(a==='cancel'){P.edit=null;renderPhone()}
+else if(a==='cancel'){P.edit=null;P.gedit=null;renderPhone()}
 else if(a==='delm'){if(!P.delArm){P.delArm=true;renderPhone();return}S.missions=S.missions.filter(m=>m.id!==id);if(S.wp&&S.wp.id===id)S.wp=null;P.edit=null;P.delArm=false;commit()}
 else if(a==='reset'){if(!P.resetArm){P.resetArm=true;renderPhone();return}const keep=S.ts,g0=S.geo;S=newGame();if(g0)S.geo=g0;S.ts=Math.max(Date.now(),keep+1);tick();P.resetArm=false;P.app='home';commit()}
 else if(a==='export'){P.code='SM1:'+btoa(unescape(encodeURIComponent(JSON.stringify(S))));renderPhone();const ta=$('#savecode');const manual=()=>{if(ta)ta.select();help('Select the code and copy it.')};try{navigator.clipboard.writeText(P.code).then(()=>help('Save code copied. Paste it on the new site.'),manual)}catch(err){manual()}}
@@ -748,11 +830,23 @@ else if(a==='ppoff'){if(!P.ppArm){P.ppArm=true;renderPhone();return}P.ppArm=fals
 else if(a==='startm'){const m=mById(id);if(!m)return;S.active={id,start:Date.now()};S.pick=id;S.wp={t:'m',id};commit();updateRoute&&updateRoute();help('Mission started. Lock in.')}
 else if(a==='abort'){S.active=null;commit();help('Mission aborted. Start it again when ready.')}
 else if(a==='pick'){const m=mById(id);if(!m||isDone(m))return;S.pick=id;saveLocal();renderHub()}
+else if(a==='planok'){if(HAND.plan){applyPlan(HAND.plan);HAND.plan=null;commit();help('Plan locked in. Check your missions.')}}
+else if(a==='planno'){HAND.plan=null;renderPhone()}
+else if(a==='gnew'){P.gedit='new';renderPhone()}
+else if(a==='gedit'){P.gedit=id;renderPhone()}
+else if(a==='gdone'){const g=gById(id);if(g){g.status='done';g.doneOn=today();addRP(300);P.gedit=null;commit();help('Goal hit. +300 RP.');if(rankQ)setTimeout(showRank,800)}}
+else if(a==='greopen'){const g=gById(id);if(g){g.status='active';P.gedit=null;commit()}}
+else if(a==='gdel'){if(!P.gArm){P.gArm=true;renderPhone();return}P.gArm=false;S.goals=goals().filter(g=>g.id!==id);goals().forEach(g=>{if(g.parent===id)g.parent=null});S.missions.forEach(m=>{if(m.goal===id)m.goal=''});P.gedit=null;commit();help('Goal deleted.')}
 else if(a==='livenow'){liveSync()}
 else if(a==='liveoff'){if(!P.liveArm){P.liveArm=true;renderPhone();return}P.liveArm=false;lss('sm-live-url','');lss('sm-live-key','');LIVE.state='';if(S.pp&&S.pp.live)delete S.pp;commit();help('Live PayPal disconnected.')}
 else if(a==='passclose'){$('#pass').hidden=true;if(rankQ)setTimeout(showRank,200)}});
 document.addEventListener('change',e=>{if(e.target.id!=='ppfile'||!e.target.files||!e.target.files[0])return;const f=e.target.files[0];const rd=new FileReader();
 rd.onload=()=>{try{const pp=readPayPal(String(rd.result));S.pp=pp;commit();help(`PayPal loaded: ${pp.tx.length} payments in.`)}catch(err){help("That file didn't look like a PayPal activity CSV.")}};rd.onerror=()=>help("Couldn't read that file.");rd.readAsText(f)});
+document.addEventListener('submit',e=>{const id=e.target.id;if(!['hform','gform','memform'].includes(id))return;e.preventDefault();
+if(id==='hform'){const t=$('#hin').value.trim();if(!t||HAND.busy)return;askHandler(t)}
+if(id==='memform'){S.memory=$('#mem').value.trim().slice(0,800);commit();help('Notes saved.')}
+if(id==='gform'){const title=$('#g-title').value.trim();if(!title)return;const data={title:title.slice(0,70),horizon:$('#g-hz').value,parent:$('#g-parent').value||null,why:$('#g-why').value.trim().slice(0,140)};
+if(P.gedit==='new')goals().push({id:rid('g'),status:'active',created:today(),...data});else{const g=gById(P.gedit);if(g)Object.assign(g,data)}P.gedit=null;commit();help('Goal saved.')}});
 document.addEventListener('submit',e=>{if(e.target.id!=='bform')return;e.preventDefault();const v=num($('#b-val').value);if(v===null)return;
 if(S.pp&&S.pp.live){help('Live PayPal is already on.');return}S.pp={cur:'USD',balance:Math.round(v*100)/100,tx:[],through:today(),from:today(),manual:true,imported:Date.now()};commit();help('Balance saved.')});
 document.addEventListener('submit',e=>{if(e.target.id!=='lform')return;e.preventDefault();const u=$('#l-url').value.trim(),k=$('#l-key').value;
@@ -761,7 +855,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.prevent
 const it={id:'c'+Date.now().toString(36),cat:$('#p-cat').value,name:name.slice(0,50),ll:[+c.lng.toFixed(6),+c.lat.toFixed(6)],custom:true};(S.custom=S.custom||[]).push(it);
 if($('#p-gym').checked||false){geo().gym={id:it.id,name:it.name,ll:it.ll}}M.adding=false;M.sel={t:'r',id:it.id};commit();help(it.name+' added to your map.')});
 document.addEventListener('submit',e=>{if(e.target.id!=='mform')return;e.preventDefault();const g=s=>$(s).value.trim();const title=g('#f-title');if(!title)return;
-const from=g('#f-from')||'You';const data={title,from,c:(from[0]||'R').toUpperCase(),kind:$('#f-kind').value,reward:Math.max(0,Number($('#f-reward').value)||0),place:$('#f-place').value,daily:$('#f-daily').checked,due:$('#f-due').value};
+const from=g('#f-from')||'You';const data={title,from,c:(from[0]||'R').toUpperCase(),kind:$('#f-kind').value,reward:Math.max(0,Number($('#f-reward').value)||0),place:$('#f-place').value,daily:$('#f-daily').checked,due:$('#f-due').value,goal:$('#f-goal')?$('#f-goal').value:''};
 if(P.edit==='new')S.missions.push({id:'m'+Date.now().toString(36),done:'',...data});else{const m=mById(P.edit);if(m)Object.assign(m,data)}
 P.edit=null;commit();help('Mission saved. Check the map.')});
 
