@@ -147,6 +147,13 @@ button{cursor:pointer}
 .tx p{margin:4px 0 8px;font-size:15px;line-height:1.3;background:#1d2138;border-radius:4px 14px 14px 14px;padding:8px 11px;width:fit-content;max-width:100%}
 .tx .me{margin-left:auto;background:var(--pink);color:#14091a;border-radius:14px 4px 14px 14px;font-weight:600}
 .wcash{font:800 54px/1 'Barlow Condensed',sans-serif;color:var(--green);margin-top:6px}
+.wbank{font:800 34px/1 'Barlow Condensed',sans-serif;color:#b98cff;margin-top:14px}
+.wrow{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.dimv{color:var(--dim)!important;font-weight:500!important}
+.filebtn{position:relative;flex:1 1 auto;min-height:44px;border-radius:12px;background:var(--pink);color:#14091a;font-weight:700;display:grid;place-items:center;padding:8px 14px;cursor:pointer;overflow:hidden}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.bank{display:flex;gap:5px;justify-content:flex-end;align-items:center;font:700 20px/1 'Barlow Condensed',sans-serif;color:#b98cff;margin-top:4px;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+.ppot{color:var(--dim);font-weight:600;margin-top:10px;font-size:17px}
 .wl{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.07);font-size:15px}
 .wl span:last-child{color:var(--green);font-weight:700;white-space:nowrap}
 .wl small{display:block;color:var(--dim);font-size:13px}
@@ -247,11 +254,11 @@ const APPS=[{id:'texts',n:'Texts',ic:'chat',bg:'linear-gradient(160deg,#3ee08f,#
 function newGame(){const t=ymd();return{v:1,ts:0,day:null,cash:0,
 stats:{str:{pts:100,win:0,wd:'',last:t,dec:0},car:{pts:100,win:0,wd:'',last:t,dec:0},foc:{pts:50,win:0,wd:'',last:t,dec:0}},
 missions:[
-{id:'m1',c:'D',from:'DraftParty',title:"Post today's DraftParty video",kind:'story',reward:750,place:'home',daily:true,due:'14:00',done:''},
-{id:'m2',c:'N',from:'NSY',title:'Drop an NSY debate video',kind:'story',reward:500,place:'home',daily:true,due:'',done:''},
-{id:'m3',c:'T',from:'Twitch',title:'Go live on Twitch',kind:'optional',reward:400,place:'home',daily:true,due:'',done:''},
-{id:'m4',c:'M',from:'Morning routine',title:'Shower and get ready',kind:'side',reward:150,place:'home',daily:true,due:'',done:''},
-{id:'m5',c:'R',from:'You',title:'Get a bed frame',kind:'optional',reward:1000,place:'store',daily:false,due:'',done:''}],
+{id:'m1',c:'D',from:'DraftParty',title:"Post today's DraftParty video",kind:'story',reward:0,place:'home',daily:true,due:'14:00',done:''},
+{id:'m2',c:'N',from:'NSY',title:'Drop an NSY debate video',kind:'story',reward:0,place:'home',daily:true,due:'',done:''},
+{id:'m3',c:'T',from:'Twitch',title:'Go live on Twitch',kind:'optional',reward:0,place:'home',daily:true,due:'',done:''},
+{id:'m4',c:'M',from:'Morning routine',title:'Shower and get ready',kind:'side',reward:0,place:'home',daily:true,due:'',done:''},
+{id:'m5',c:'R',from:'You',title:'Get a bed frame',kind:'optional',reward:0,place:'store',daily:false,due:'',done:''}],
 texts:[],log:[],wp:null,geo:{home:null,gym:null}}}
 
 const KEY='storymode-save-v1';
@@ -276,6 +283,33 @@ const win=k=>S.stats[k].wd===today()?S.stats[k].win:0;
 const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
 const late=m=>{if(!m.due||isDone(m))return false;const[h,mm]=m.due.split(':').map(Number);return nowMin()>h*60+mm};
 function heat(){let h=openM().filter(late).length;['str','car'].forEach(k=>{if(dn(today())-dn(S.stats[k].last)>=2)h++});return Math.min(6,h)}
+const pot=m=>m.reward>0?' · pays ~'+money(m.reward):'';
+/* ---------- real money from a PayPal activity file (stays on this phone) ---------- */
+function parseCSV(t){t=t.replace(/^﻿/,'');const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===','){r.push(f);f=''}
+else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.length>1)}
+function num(v){let x=String(v||'').replace(/[^0-9.,\-]/g,'');if(/^-?[\d.]*,\d{1,2}$/.test(x))x=x.replace(/\./g,'').replace(',','.');else x=x.replace(/,/g,'');const n=parseFloat(x);return isFinite(n)?n:null}
+function pdate(v){v=String(v||'').trim();let m=v.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);if(m)return m[3]+'-'+pad(m[1])+'-'+pad(m[2]);m=v.match(/^(\d{4})-(\d{2})-(\d{2})/);if(m)return m[1]+'-'+m[2]+'-'+m[3];m=v.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/);if(m)return m[3]+'-'+pad(m[2])+'-'+pad(m[1]);return null}
+function readPayPal(text){const rows=parseCSV(text);const hi=rows.findIndex(r=>r.some(c=>/^\s*date\s*$/i.test(c))&&r.some(c=>/^\s*(net|gross|amount)\s*$/i.test(c)));if(hi<0)throw new Error('format');
+const H=rows[hi].map(c=>c.trim().toLowerCase()),col=n=>H.indexOf(n);const cD=col('date'),cT=col('time'),cN=col('name'),cTy=col('type'),cS=col('status'),cC=col('currency'),cNet=col('net')>=0?col('net'):col('amount')>=0?col('amount'):col('gross'),cB=col('balance'),cId=col('transaction id');
+const data=rows.slice(hi+1).map(r=>({date:pdate(r[cD]),time:cT>=0?r[cT]:'',name:cN>=0?r[cN].trim():'',type:cTy>=0?r[cTy].trim():'',status:cS>=0?r[cS].trim():'',cur:cC>=0?r[cC].trim():'USD',net:num(r[cNet]),bal:cB>=0?num(r[cB]):null,id:cId>=0?r[cId].trim():''})).filter(x=>x.date&&x.net!==null);
+if(!data.length)throw new Error('empty');const cnt={};data.forEach(x=>cnt[x.cur]=(cnt[x.cur]||0)+1);const cur=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+const mine=data.filter(x=>x.cur===cur).sort((a,b)=>(a.date+a.time)<(b.date+b.time)?1:-1);const lastBal=mine.find(x=>x.bal!==null);
+const skip=/bank|transfer|deposit|conversion|hold|authori|withdraw|reversal|refund|card|top.?up|add.?funds|reserve/i;
+const inc=mine.filter(x=>x.net>0&&(!x.status||/complet|clear|success/i.test(x.status))&&!skip.test(x.type)).slice(0,300).map(x=>({d:x.date,name:x.name.slice(0,50)||x.type.slice(0,50)||'Payment',type:x.type.slice(0,40),amt:Math.round(x.net*100)/100}));
+return{cur,balance:lastBal?lastBal.bal:null,balDate:lastBal?lastBal.date:mine[0].date,through:mine[0].date,from:mine[mine.length-1].date,tx:inc,imported:Date.now()}}
+function ppStats(){const pp=S.pp;if(!pp)return null;const t=today(),mo=t.slice(0,7),wk=dn(t)-6;let month=0,week=0,all=0;pp.tx.forEach(x=>{all+=x.amt;if(x.d.slice(0,7)===mo)month+=x.amt;if(dn(x.d)>=wk)week+=x.amt});return{month,week,all}}
+function hudMoney(){if(!S.pp)return'';const st=ppStats();return `<div class="cash" title="Made this month">${money(st.month)}</div>${S.pp.balance!=null?`<div class="bank" title="PayPal balance">${ic('bank',15)}${money(S.pp.balance)}</div>`:''}`}
+function walletHTML(){const pp=S.pp,log=S.log.slice(0,15);
+const done=`<h4>Missions finished</h4>${log.map(l=>`<div class="wl"><span>${esc(l.title)}<small>${esc(l.d)}</small></span><span class="dimv">${l.amt>0?'could pay '+money(l.amt):''}</span></div>`).join('')||'<p class="note">Finish a mission and it shows up here.</p>'}`;
+const picker=lbl=>`<label class="filebtn">${lbl}<input type="file" id="ppfile" accept=".csv,text/csv,text/plain"></label>`;
+if(!pp)return `<div class="wcash dimv">$—</div><p class="note">Connect PayPal to track the real money you make. Nothing gets charged and nothing is sent anywhere. The file stays on this phone.</p>
+<ol class="note"><li>On paypal.com, open <b>Activity</b> and tap the <b>Download</b> button.</li><li>Pick <b>Custom</b>, choose <b>CSV</b>, pick a date range (up to 12 months), and download it.</li><li>Come back here and tap <b>Import PayPal file</b>.</li></ol><div class="fb">${picker('Import PayPal file')}</div>${done}`;
+const st=ppStats();
+return `<div class="wrow"><div><div class="wcash">${money(st.month)}</div><p class="note">Made this month</p></div>${pp.balance!=null?`<div style="text-align:right"><div class="wbank">${money(pp.balance)}</div><p class="note">PayPal balance</p></div>`:''}</div>
+<p class="note">This week ${money(st.week)} · In the file ${money(st.all)} · Up to ${esc(pp.through)}. Import a newer file to update.</p>
+<div class="fb">${picker('Update with newer file')}<button data-act="ppoff">${P.ppArm?'Tap again to remove':'Remove PayPal data'}</button></div>
+<h4>Money in</h4>${pp.tx.slice(0,40).map(x=>`<div class="wl"><span>${esc(x.name)}<small>${esc(x.d)} · ${esc(x.type)}</small></span><span>+${money(x.amt)}</span></div>`).join('')||'<p class="note">No incoming payments in that file.</p>'}${done}`}
 const prio=(a,b)=>({story:0,optional:1,side:2}[a.kind]-{story:0,optional:1,side:2}[b.kind])||((a.due||'99')<(b.due||'99')?-1:1);
 
 function text(c,from,kind,body,mid){S.texts.unshift({id:'t'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),c,from,kind,body,mid:mid||null,t:Date.now(),read:false,rep:null});S.texts=S.texts.slice(0,40)}
@@ -293,14 +327,14 @@ S.day=t;saveLocal();return true}
 function setWP(t,id){if(t==='r'){const p=PL().find(x=>x.id===id);if(!p)return;S.wp={t,id,name:p.name,ll:p.ll,cat:p.cat}}else S.wp={t,id};commit();updateRoute();help(t==='m'?'Waypoint set. Follow the pink line.':'Waypoint set to '+(t==='r'?S.wp.name:placeName(id))+'.')}
 function target(){const w=S.wp;if(!w)return null;if(w.t==='m'){const m=mById(w.id);if(!m||isDone(m))return null;return{...(PLACES[m.place]||PLACES.store),key:m.place,n:placeName(m.place),label:m.title,ll:placeLL(m.place)}}if(w.t==='r')return{...PLACES.store,key:'r',n:w.name,label:w.name,ll:w.ll};return PLACES[w.id]?{...PLACES[w.id],key:w.id,n:placeName(w.id),label:placeName(w.id),ll:placeLL(w.id)}:null}
 
-function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=m.daily?today():today();S.cash+=Number(m.reward)||0;S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today()});S.log=S.log.slice(0,40);
+function complete(id){const m=mById(id);if(!m||isDone(m))return;m.done=today();S.log.unshift({title:m.title,amt:Number(m.reward)||0,d:today()});S.log=S.log.slice(0,40);
 if(S.wp&&S.wp.t==='m'&&S.wp.id===id)S.wp=null;M.sel=null;commit();passed(m)}
 function train(k,label){const st=S.stats[k],w=win(k);if(w>=100){help(`${STAT[k].n} window is full. It recharges tomorrow.`);return}
 const add=Math.min(50,100-w),L=lvl(st.pts);st.win=w+add;st.wd=today();st.pts=Math.min(400,st.pts+add*.24);st.last=today();st.dec=0;commit();
 const L2=lvl(st.pts);const lb=label.replace('Log ','');help(L2>L?`${STAT[k].n} increased. Level ${L2}.`:`${lb[0].toUpperCase()+lb.slice(1)} logged. ${STAT[k].n} window ${st.win}%.`)}
 
 let helpT;function help(msg){const h=$('#help');h.textContent=msg;h.hidden=false;clearTimeout(helpT);helpT=setTimeout(()=>h.hidden=true,3400)}
-let passT;function passed(m){const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle">Mission passed</div><div class="psub">${esc(m.title)}</div><div class="pcash">+${money(m.reward||0)}</div></div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
+let passT;function passed(m){const p=$('#pass');p.innerHTML=`<div class="pband"><div class="ptitle">Mission passed</div><div class="psub">${esc(m.title)}</div>${m.reward>0?`<div class="ppot">Could pay up to ${money(m.reward)}</div>`:''}</div>`;p.hidden=false;clearTimeout(passT);passT=setTimeout(()=>p.hidden=true,3200)}
 
 /* ---------- world map ---------- */
 let BASE='';
@@ -332,9 +366,9 @@ function renderMap(){if(REAL){realMap();return}const t=target();let s=base();
 if(t)s+=`<path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="18" opacity=".3" stroke-linejoin="round"/><path d="${routeD(t)}" fill="none" stroke="#ff3d9a" stroke-width="7" stroke-linejoin="round"/>`;
 s+=playerSVG(t?{N:0,NE:45,E:90,SE:135,S:180,SW:225,W:270,NW:315}[bearing(t)]:0,1.15);$('#bigsvg').innerHTML=s;
 $('#pins').innerHTML=layout().map(b=>`<button class="blip${M.sel&&M.sel.t===b.t&&M.sel.id===b.id?' sel':''}" style="left:${b.x/6}%;top:${b.y/6}%" data-act="sel" data-t="${b.t}" data-id="${esc(b.id)}" aria-label="${esc(b.t==='m'?b.m.title:PLACES[b.id].n)}">${b.t==='m'?pinHTML(b.m):placePin(b.id)}</button>`).join('');
-$('#mcash').textContent=money(S.cash);
+$('#mcash').textContent=S.pp?money(ppStats().month):'';
 const om=openM().sort(prio);
-$('#legend').innerHTML=`<h3>Missions</h3>${om.length?om.map(m=>`<button class="lrow" data-act="sel" data-t="m" data-id="${esc(m.id)}">${pinHTML(m,false)}<span><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · ${money(m.reward)}${m.due?' · by '+fmtT(m.due):''}${late(m)?' · late':''}</span></span></button>`).join(''):'<p class="note">All done. Free roam.</p>'}
+$('#legend').innerHTML=`<h3>Missions</h3>${om.length?om.map(m=>`<button class="lrow" data-act="sel" data-t="m" data-id="${esc(m.id)}">${pinHTML(m,false)}<span><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]}${pot(m)}${m.due?' · by '+fmtT(m.due):''}${late(m)?' · late':''}</span></span></button>`).join(''):'<p class="note">All done. Free roam.</p>'}
 <h3 style="margin-top:18px">Places</h3>${Object.keys(PLACES).map(k=>`<button class="lrow" data-act="sel" data-t="p" data-id="${k}">${placePin(k)}<span><b>${PLACES[k].n}</b><span class="s">${esc(PLACES[k].d)}</span></span></button>`).join('')}
 <h3 style="margin-top:18px">Key</h3><div class="key"><div><span class="pin story">A</span>Story mission</div><div><span class="pin optional">A</span>Optional</div><div><span class="pin side">A</span>Side activity</div><div><span class="pin place" style="background:#2fe0d0">${ic('house',14)}</span>Yours</div><div><span class="pin place" style="background:#3da5ff">${ic('dumbbell',14)}</span>Gym</div><div><span class="pin place" style="background:#eef0f7">${ic('bag',14)}</span>Shops</div></div>`;
 renderSheet()}
@@ -343,7 +377,7 @@ function trainBtns(acts){return acts.map(([k,l])=>{const w=win(k);return `<butto
 function renderSheet(){const sh=$('#sheet'),sel=M.sel;const cr=$('.cross');if(cr)cr.hidden=!M.adding;if(REAL&&M.adding){addSheet(sh);return}if(!sel){sh.hidden=true;return}if(REAL&&realSheet(sh,sel))return;
 if(sel.t==='m'){const m=mById(sel.id);if(!m||isDone(m)){M.sel=null;sh.hidden=true;return}
 sh.innerHTML=`<div class="sh">${pinHTML(m)}<div><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · from ${esc(m.from)}</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
-<div class="shm"><span class="rew">${money(m.reward)}</span>${m.due?`<span class="${late(m)?'late':''}">${late(m)?'Late, was due':'Due by'} ${fmtT(m.due)}</span>`:''}<span>${esc(placeName(m.place))}</span></div>
+<div class="shm">${m.reward>0?`<span class="rew">Pays ~${money(m.reward)}</span>`:''}${m.due?`<span class="${late(m)?'late':''}">${late(m)?'Late, was due':'Due by'} ${fmtT(m.due)}</span>`:''}<span>${esc(placeName(m.place))}</span></div>
 <div class="fb"><button class="pri" data-act="wp" data-t="m" data-id="${esc(m.id)}">Set waypoint</button><button data-act="done" data-id="${esc(m.id)}">Complete</button></div>`}
 else{const p=PLACES[sel.id];sh.innerHTML=`<div class="sh">${placePin(sel.id)}<div><b>${p.n}</b><span class="s">${esc(p.d)}</span></div><button class="xbtn" data-act="closesheet" aria-label="Close">✕</button></div>
 <div class="fb" style="margin-top:12px">${p.acts?trainBtns(p.acts):''}${sel.id!=='home'?`<button class="pri" data-act="wp" data-t="p" data-id="${sel.id}">Set waypoint</button>`:''}</div>`}
@@ -479,9 +513,9 @@ const ap=document.createElement('button');ap.className='recenter addp';ap.datase
 const cr=document.createElement('div');cr.className='cross';cr.hidden=true;cr.innerHTML=ic('pin',40);box.appendChild(cr);
 makeMap(d,{zoom:14.2,pitch:45,interactive:true,attr:true}).then(m=>{G.big=m;bigMarkers();placeMe();m.on('load',()=>{bigMarkers();placeMe()})}).catch(()=>{d.remove();rc.remove();box.classList.remove('real');$('#bigsvg').hidden=false;$('#pins').hidden=false;REAL=false;renderAll()})}
 else if(G.big){G.big.resize();bigMarkers();placeMe()}
-$('#mcash').textContent=money(S.cash);$('#legend').innerHTML=realLegend();renderSheet()}
+$('#mcash').textContent=S.pp?money(ppStats().month):'';$('#legend').innerHTML=realLegend();renderSheet()}
 function realLegend(){const om=openM().sort(prio),g=geo(),c=here();
-const rows=om.map(m=>{const ll=placeLL(m.place);return `<button class="lrow" data-act="sel" data-t="m" data-id="${esc(m.id)}">${pinHTML(m,false)}<span><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]} · ${money(m.reward)} · ${esc(placeName(m.place))}${ll&&G.pos?' · '+mi(dist(G.pos,ll)):''}${ll?'':' · no spot yet'}</span></span></button>`}).join('');
+const rows=om.map(m=>{const ll=placeLL(m.place);return `<button class="lrow" data-act="sel" data-t="m" data-id="${esc(m.id)}">${pinHTML(m,false)}<span><b>${esc(m.title)}</b><span class="s">${KIND[m.kind]}${pot(m)} · ${esc(placeName(m.place))}${ll&&G.pos?' · '+mi(dist(G.pos,ll)):''}${ll?'':' · no spot yet'}</span></span></button>`}).join('');
 const near=Object.keys(CATS).map(k=>{const p=nearest(k,c);return p?`<button class="lrow" data-act="sel" data-t="r" data-id="${esc(p.id)}"><span class="pin place" style="background:${CATS[k].c}">${ic(CATS[k].ic,18)}</span><span><b>${esc(p.name)}</b><span class="s">Nearest ${CATS[k].n.toLowerCase()} · ${mi(dist(c,p.ll))}</span></span></button>`:''}).join('');
 const kp=(c,i,l)=>`<div><span class="pin place" style="background:${c}">${ic(i,14)}</span>${l}</div>`;
 return `<h3>Missions</h3>${rows||'<p class="note">All done. Free roam.</p>'}
@@ -510,7 +544,7 @@ return false}
 /* ---------- HUD ---------- */
 function renderHUD(){
 $('#vitals').innerHTML=['str','car','foc'].map(k=>`<div class="vit" title="${STAT[k].n} · Level ${lvl(S.stats[k].pts)}"><span style="color:${STAT[k].hex}">${ic(STAT[k].ic,18)}</span><span class="bar"><i style="width:${Math.max(3,S.stats[k].pts/4)}%;background:${STAT[k].hex};color:${STAT[k].hex}"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></span></div>`).join('');
-const h=heat();$('#money').innerHTML=`<div class="cash">${money(S.cash)}</div><div class="stars" title="Heat: overdue missions and skipped training">${[0,1,2,3,4,5].map(i=>`<span style="color:${i<h?'#fff':'rgba(160,166,190,.45)'}">${ic('star',19)}</span>`).join('')}</div>`;
+const h=heat();$('#money').innerHTML=`${hudMoney()}<div class="stars" title="Heat: overdue missions and skipped training">${[0,1,2,3,4,5].map(i=>`<span style="color:${i<h?'#fff':'rgba(160,166,190,.45)'}">${ic('star',19)}</span>`).join('')}</div>`;
 const t=target();let o;
 if(t&&S.wp.t==='m'){const m=mById(S.wp.id);o=`${esc(m.title)} at <em>${esc(t.n)}</em>.`}
 else if(t)o=`Go to the <em>${esc(t.n)}</em>.`;
@@ -527,10 +561,10 @@ list.forEach(x=>{if(!shown.has(x.id)){shown.add(x.id);setTimeout(()=>{dismissed.
 function ago(t){const s=(Date.now()-t)/1000;if(s<60)return'now';if(s<3600)return Math.floor(s/60)+'m';if(s<86400)return Math.floor(s/3600)+'h';return new Date(t).toLocaleDateString(undefined,{month:'short',day:'numeric'})}
 const head=(n,extra='')=>`<div class="ah"><button class="back" data-act="phonehome">‹ Home</button><b>${n}</b>${extra}</div>`;
 function ring(k){const w=win(k),c=2*Math.PI*24;return `<svg viewBox="0 0 58 58" width="58" height="58" aria-hidden="true"><circle cx="29" cy="29" r="24" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="5"/><circle cx="29" cy="29" r="24" fill="none" stroke="${STAT[k].hex}" stroke-width="5" stroke-linecap="round" stroke-dasharray="${(c*w/100).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 29 29)"/><path d="M29 1.5v7" stroke="#fff" stroke-width="2.5"/><g transform="translate(18 18)" style="color:${STAT[k].hex}"><svg viewBox="0 0 24 24" width="22" height="22">${I[STAT[k].ic]}</svg></g></svg>`}
-function mrow(m){const d=isDone(m);return `<div class="mrow${d?' done':''}">${pinHTML(m)}<button class="mt" data-act="editm" data-id="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(m.from)} · ${money(m.reward)}${m.due?' · by '+fmtT(m.due):''}${m.daily?' · daily':''}${late(m)?' · late':''}</span></button>${d?'<span class="note">Done</span>':`<button class="ok" data-act="done" data-id="${esc(m.id)}">Done</button>`}</div>`}
-function mform(){const m=P.edit==='new'?{title:'',from:'',kind:'story',reward:250,place:'home',daily:true,due:''}:mById(P.edit);if(!m)return'';
+function mrow(m){const d=isDone(m);return `<div class="mrow${d?' done':''}">${pinHTML(m)}<button class="mt" data-act="editm" data-id="${esc(m.id)}"><b>${esc(m.title)}</b><span>${esc(m.from)}${pot(m)}${m.due?' · by '+fmtT(m.due):''}${m.daily?' · daily':''}${late(m)?' · late':''}</span></button>${d?'<span class="note">Done</span>':`<button class="ok" data-act="done" data-id="${esc(m.id)}">Done</button>`}</div>`}
+function mform(){const m=P.edit==='new'?{title:'',from:'',kind:'story',reward:0,place:'home',daily:true,due:''}:mById(P.edit);if(!m)return'';
 return head(P.edit==='new'?'New mission':'Edit mission')+`<form id="mform" class="mf"><label>Mission<input id="f-title" required maxlength="60" value="${esc(m.title)}" placeholder="What needs doing"></label><label>From<input id="f-from" maxlength="20" value="${esc(m.from)}" placeholder="Who it's for, like NSY"></label>
-<div class="two"><label>Type<select id="f-kind">${['story','optional','side'].map(k=>`<option value="${k}" ${m.kind===k?'selected':''}>${{story:'Story (pink)',optional:'Optional',side:'Side (purple)'}[k]}</option>`).join('')}</select></label><label>Reward $<input id="f-reward" type="number" inputmode="numeric" min="0" step="50" value="${esc(m.reward)}"></label></div>
+<div class="two"><label>Type<select id="f-kind">${['story','optional','side'].map(k=>`<option value="${k}" ${m.kind===k?'selected':''}>${{story:'Story (pink)',optional:'Optional',side:'Side (purple)'}[k]}</option>`).join('')}</select></label><label>Could pay $<input id="f-reward" type="number" inputmode="decimal" min="0" step="any" placeholder="0" value="${esc(m.reward)}"></label></div>
 <div class="two"><label>Where<select id="f-place">${Object.keys(PLACES).map(k=>`<option value="${k}" ${m.place===k?'selected':''}>${PLACES[k].n}</option>`).join('')}</select></label><label>Due by<input id="f-due" type="time" value="${esc(m.due)}"></label></div>
 <label class="ck"><input id="f-daily" type="checkbox" ${m.daily?'checked':''}> Repeats every day</label>
 <div class="fb"><button type="submit" class="pri">Save</button><button type="button" data-act="cancel">Cancel</button>${P.edit!=='new'?`<button type="button" data-act="delm" data-id="${esc(m.id)}">${P.delArm?'Tap again to delete':'Delete'}</button>`:''}</div></form>`}
@@ -546,7 +580,7 @@ return `<div class="fit">${ring(k)}<div><div class="fn"><b>${STAT[k].n}</b><span
 <div class="fb">${STAT[k].acts.map(l=>`<button data-act="train" data-k="${k}" data-l="${l}" ${w>=100?'disabled':''}>${l}</button>`).join('')}</div></div></div>`}).join('')+`<p class="note" style="margin-top:12px">Each log fills half the ring. A full ring is the day's limit. Skip Strength or Cardio two days running and the level starts dropping.</p>`;
 if(a==='missions'){if(P.edit)return mform();const tm=S.missions.filter(m=>m.daily),oo=S.missions.filter(m=>!m.daily&&!m.done),dn_=S.missions.filter(m=>!m.daily&&m.done);
 return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h4>Every day</h4>${tm.map(mrow).join('')||'<p class="note">None yet.</p>'}<h4>One-time</h4>${oo.map(mrow).join('')||'<p class="note">None open.</p>'}${dn_.length?`<h4>Finished</h4>${dn_.map(mrow).join('')}`:''}<p class="note" style="margin-top:12px">Tap a mission to edit it.</p>`}
-if(a==='wallet')return head('Wallet')+`<div class="wcash">${money(S.cash)}</div><p class="note">Earned from missions. It's game money.</p>${S.log.map(l=>`<div class="wl"><span>${esc(l.title)}<small>${esc(l.d)}</small></span><span>+${money(l.amt)}</span></div>`).join('')||'<p class="note">Finish a mission to get paid.</p>'}`;
+if(a==='wallet')return head('Wallet')+walletHTML();
 if(a==='settings')return head('Settings')+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
 <ul class="note"><li>Stars are your heat: one for each overdue mission and each stat you've skipped for 2+ days.</li><li>Daily missions reset at midnight and text you in the morning.</li><li>Pink pin is story, black and pink is optional, purple is side.</li></ul>
 <h4>Move your save</h4><p class="note">Copy your save code here, then paste it into Load save on the new site.</p>
@@ -581,7 +615,7 @@ s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;
+if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;
 if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
 else if(a==='closephone'){P.open=false;renderPhone()}
 else if(a==='phonehome'){P.app='home';P.edit=null;renderPhone()}
@@ -614,7 +648,10 @@ else if(a==='delplace'){if(!M.delArm){M.delArm=true;renderSheet();return}M.delAr
 else if(a==='sethome'){if(!G.pos){startGPS();help('Finding you. Try again in a few seconds.');return}geo().home=G.pos.slice();M.sel={t:'p',id:'home'};commit();help('Home set.');if(!G.places.length)loadPlaces()}
 else if(a==='setgym'){const p=PL().find(x=>x.id===id);if(!p)return;geo().gym={id:p.id,name:p.name,ll:p.ll};M.sel={t:'p',id:'gym'};commit();help(p.name+' is your gym now.')}
 else if(a==='recenter'){if(!G.pos){startGPS();help('Finding you.');return}if(G.big)G.big.flyTo({center:G.pos,zoom:15})}
+else if(a==='ppoff'){if(!P.ppArm){P.ppArm=true;renderPhone();return}P.ppArm=false;delete S.pp;commit();help('PayPal data removed.')}
 else if(a==='passclose'){$('#pass').hidden=true}});
+document.addEventListener('change',e=>{if(e.target.id!=='ppfile'||!e.target.files||!e.target.files[0])return;const f=e.target.files[0];const rd=new FileReader();
+rd.onload=()=>{try{const pp=readPayPal(String(rd.result));S.pp=pp;commit();help(`PayPal loaded: ${pp.tx.length} payments in.`)}catch(err){help("That file didn't look like a PayPal activity CSV.")}};rd.onerror=()=>help("Couldn't read that file.");rd.readAsText(f)});
 document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const name=$('#p-name').value.trim();if(!name||!G.big)return;const c=G.big.getCenter();
 const it={id:'c'+Date.now().toString(36),cat:$('#p-cat').value,name:name.slice(0,50),ll:[+c.lng.toFixed(6),+c.lat.toFixed(6)],custom:true};(S.custom=S.custom||[]).push(it);
 if($('#p-gym').checked||false){geo().gym={id:it.id,name:it.name,ll:it.ll}}M.adding=false;M.sel={t:'r',id:it.id};commit();help(it.name+' added to your map.')});
@@ -624,7 +661,8 @@ if(P.edit==='new')S.missions.push({id:'m'+Date.now().toString(36),done:'',...dat
 P.edit=null;commit();help('Mission saved. Check the map.')});
 
 /* ---------- boot ---------- */
-function start(d){if(d&&d.v===1)S=d;REAL=canReal();tick();drawScene();renderAll();bootGeo();
+function migrate(){if(S.mig2)return;const D={m1:750,m2:500,m3:400,m4:150,m5:1000};S.missions.forEach(m=>{if(D[m.id]!==undefined&&Number(m.reward)===D[m.id])m.reward=0});S.mig2=true;saveLocal()}
+function start(d){if(d&&d.v===1)S=d;migrate();REAL=canReal();tick();drawScene();renderAll();bootGeo();
 setInterval(()=>{drawScene();if(tick())renderAll();else{renderHUD();if(P.open)$('#ptime').textContent=clock(new Date())}},30000);
 connect()}
 async function connect(){try{if(!window.claude||!window.claude.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const uid=await user.id();if(!uid)return;
