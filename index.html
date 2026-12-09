@@ -300,15 +300,28 @@ const inc=mine.filter(x=>x.net>0&&(!x.status||/complet|clear|success/i.test(x.st
 return{cur,balance:lastBal?lastBal.bal:null,balDate:lastBal?lastBal.date:mine[0].date,through:mine[0].date,from:mine[mine.length-1].date,tx:inc,imported:Date.now()}}
 function ppStats(){const pp=S.pp;if(!pp)return null;const t=today(),mo=t.slice(0,7),wk=dn(t)-6;let month=0,week=0,all=0;pp.tx.forEach(x=>{all+=x.amt;if(x.d.slice(0,7)===mo)month+=x.amt;if(dn(x.d)>=wk)week+=x.amt});return{month,week,all}}
 function hudMoney(){if(!S.pp)return'';const st=ppStats();return `<div class="cash" title="Made this month">${money(st.month)}</div>${S.pp.balance!=null?`<div class="bank" title="PayPal balance">${ic('bank',15)}${money(S.pp.balance)}</div>`:''}`}
+/* live PayPal through your private server (link + key stay on this phone) */
+const lsg=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};const lss=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
+const LIVE={state:'',at:0,msg:''};
+async function liveSync(){const url=lsg('sm-live-url'),key=lsg('sm-live-key');if(!url||!key)return;LIVE.state='loading';if(P.open&&P.app==='wallet')renderPhone();
+try{const r=await fetch(url,{headers:{'X-Key':key},cache:'no-store'});const d=await r.json().catch(()=>({}));
+if(r.status===401)LIVE.state='badkey';else if(!r.ok||!Array.isArray(d.tx)){LIVE.state='error';LIVE.msg=String(d.error||('error '+r.status)).slice(0,140)}
+else{const first=LIVE.state!=='ok'&&!(S.pp&&S.pp.live);LIVE.state='ok';LIVE.at=Date.now();const nx={cur:d.cur,balance:d.balance,tx:d.tx,through:d.through,from:d.from,live:true};const sig=x=>JSON.stringify([x.balance,x.tx]);
+if(!S.pp||!S.pp.live||sig(S.pp)!==sig(nx)){S.pp={...nx,imported:Date.now()};commit();if(first)help('PayPal is live.');return}}}
+catch(e){LIVE.state='error';LIVE.msg='No connection'}
+renderHUD();if(P.open&&P.app==='wallet')renderPhone()}
+function liveHTML(){if(!lsg('sm-live-url'))return `<h4>Live PayPal</h4><p class="note">Paste your private server link and key so this updates by itself.</p><form id="lform" class="mf"><label>Server link<input id="l-url" type="url" inputmode="url" placeholder="https://story-mode-paypal.you.workers.dev" required autocomplete="off"></label><label>Key<input id="l-key" type="password" required autocomplete="off"></label><div class="fb"><button class="pri" type="submit">Connect</button></div></form>`;
+const st={ok:'Live. Checked '+ago(LIVE.at)+(ago(LIVE.at)==='now'?'':' ago')+'.',loading:'Checking PayPal…',badkey:"The key doesn't match your server.",error:"Couldn't get PayPal: "+LIVE.msg}[LIVE.state]||'Connected.';
+return `<h4>Live PayPal</h4><p class="note">${esc(st)} PayPal can take up to 3 hours to show a new payment.</p><div class="fb"><button data-act="livenow">Refresh now</button><button data-act="liveoff">${P.liveArm?'Tap again to disconnect':'Disconnect'}</button></div>`}
 function walletHTML(){const pp=S.pp,log=S.log.slice(0,15);
 const done=`<h4>Missions finished</h4>${log.map(l=>`<div class="wl"><span>${esc(l.title)}<small>${esc(l.d)}</small></span><span class="dimv">${l.amt>0?'could pay '+money(l.amt):''}</span></div>`).join('')||'<p class="note">Finish a mission and it shows up here.</p>'}`;
 const picker=lbl=>`<label class="filebtn">${lbl}<input type="file" id="ppfile" accept=".csv,text/csv,text/plain"></label>`;
-if(!pp)return `<div class="wcash dimv">$—</div><p class="note">Connect PayPal to track the real money you make. Nothing gets charged and nothing is sent anywhere. The file stays on this phone.</p>
+if(!pp)return `<div class="wcash dimv">$—</div>${liveHTML()}<h4>Or import a file</h4><p class="note">Connect PayPal to track the real money you make. Nothing gets charged and nothing is sent anywhere. The file stays on this phone.</p>
 <ol class="note"><li>On paypal.com, open <b>Activity</b> and tap the <b>Download</b> button.</li><li>Pick <b>Custom</b>, choose <b>CSV</b>, pick a date range (up to 12 months), and download it.</li><li>Come back here and tap <b>Import PayPal file</b>.</li></ol><div class="fb">${picker('Import PayPal file')}</div>${done}`;
 const st=ppStats();
 return `<div class="wrow"><div><div class="wcash">${money(st.month)}</div><p class="note">Made this month</p></div>${pp.balance!=null?`<div style="text-align:right"><div class="wbank">${money(pp.balance)}</div><p class="note">PayPal balance</p></div>`:''}</div>
-<p class="note">This week ${money(st.week)} · In the file ${money(st.all)} · Up to ${esc(pp.through)}. Import a newer file to update.</p>
-<div class="fb">${picker('Update with newer file')}<button data-act="ppoff">${P.ppArm?'Tap again to remove':'Remove PayPal data'}</button></div>
+<p class="note">This week ${money(st.week)} · ${pp.live?'Last 60 days':'In the file'} ${money(st.all)} · ${pp.live?'Updates by itself.':'Up to '+esc(pp.through)+'. Import a newer file to update.'}</p>
+${pp.live?'':`<div class="fb">${picker('Update with newer file')}<button data-act="ppoff">${P.ppArm?'Tap again to remove':'Remove PayPal data'}</button></div>`}${pp.live||lsg('sm-live-url')?liveHTML():`<details class="note" style="margin-top:10px"><summary>Make it live</summary>${liveHTML()}</details>`}
 <h4>Money in</h4>${pp.tx.slice(0,40).map(x=>`<div class="wl"><span>${esc(x.name)}<small>${esc(x.d)} · ${esc(x.type)}</small></span><span>+${money(x.amt)}</span></div>`).join('')||'<p class="note">No incoming payments in that file.</p>'}${done}`}
 const prio=(a,b)=>({story:0,optional:1,side:2}[a.kind]-{story:0,optional:1,side:2}[b.kind])||((a.due||'99')<(b.due||'99')?-1:1);
 
@@ -615,7 +628,7 @@ s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 
 /* ---------- events ---------- */
 document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const a=el.dataset.act,id=el.dataset.id;
-if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;
+if(a!=='delm')P.delArm=false;if(a!=='delplace')M.delArm=false;if(a!=='reset')P.resetArm=false;if(a!=='import')P.impArm=false;if(a!=='ppoff')P.ppArm=false;if(a!=='liveoff')P.liveArm=false;
 if(a==='phone'){P.open=!P.open;P.app='home';P.edit=null;renderPhone()}
 else if(a==='closephone'){P.open=false;renderPhone()}
 else if(a==='phonehome'){P.app='home';P.edit=null;renderPhone()}
@@ -649,9 +662,13 @@ else if(a==='sethome'){if(!G.pos){startGPS();help('Finding you. Try again in a f
 else if(a==='setgym'){const p=PL().find(x=>x.id===id);if(!p)return;geo().gym={id:p.id,name:p.name,ll:p.ll};M.sel={t:'p',id:'gym'};commit();help(p.name+' is your gym now.')}
 else if(a==='recenter'){if(!G.pos){startGPS();help('Finding you.');return}if(G.big)G.big.flyTo({center:G.pos,zoom:15})}
 else if(a==='ppoff'){if(!P.ppArm){P.ppArm=true;renderPhone();return}P.ppArm=false;delete S.pp;commit();help('PayPal data removed.')}
+else if(a==='livenow'){liveSync()}
+else if(a==='liveoff'){if(!P.liveArm){P.liveArm=true;renderPhone();return}P.liveArm=false;lss('sm-live-url','');lss('sm-live-key','');LIVE.state='';if(S.pp&&S.pp.live)delete S.pp;commit();help('Live PayPal disconnected.')}
 else if(a==='passclose'){$('#pass').hidden=true}});
 document.addEventListener('change',e=>{if(e.target.id!=='ppfile'||!e.target.files||!e.target.files[0])return;const f=e.target.files[0];const rd=new FileReader();
 rd.onload=()=>{try{const pp=readPayPal(String(rd.result));S.pp=pp;commit();help(`PayPal loaded: ${pp.tx.length} payments in.`)}catch(err){help("That file didn't look like a PayPal activity CSV.")}};rd.onerror=()=>help("Couldn't read that file.");rd.readAsText(f)});
+document.addEventListener('submit',e=>{if(e.target.id!=='lform')return;e.preventDefault();const u=$('#l-url').value.trim(),k=$('#l-key').value;
+if(!/^https:\/\/[^\s]+$/.test(u)){help('The link needs to start with https://');return}lss('sm-live-url',u);lss('sm-live-key',k);LIVE.state='';renderPhone();liveSync()});
 document.addEventListener('submit',e=>{if(e.target.id!=='pform')return;e.preventDefault();const name=$('#p-name').value.trim();if(!name||!G.big)return;const c=G.big.getCenter();
 const it={id:'c'+Date.now().toString(36),cat:$('#p-cat').value,name:name.slice(0,50),ll:[+c.lng.toFixed(6),+c.lat.toFixed(6)],custom:true};(S.custom=S.custom||[]).push(it);
 if($('#p-gym').checked||false){geo().gym={id:it.id,name:it.name,ll:it.ll}}M.adding=false;M.sel={t:'r',id:it.id};commit();help(it.name+' added to your map.')});
@@ -662,7 +679,7 @@ P.edit=null;commit();help('Mission saved. Check the map.')});
 
 /* ---------- boot ---------- */
 function migrate(){if(S.mig2)return;const D={m1:750,m2:500,m3:400,m4:150,m5:1000};S.missions.forEach(m=>{if(D[m.id]!==undefined&&Number(m.reward)===D[m.id])m.reward=0});S.mig2=true;saveLocal()}
-function start(d){if(d&&d.v===1)S=d;migrate();REAL=canReal();tick();drawScene();renderAll();bootGeo();
+function start(d){if(d&&d.v===1)S=d;migrate();setTimeout(liveSync,300);setInterval(()=>{if(!document.hidden)liveSync()},300000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&Date.now()-LIVE.at>60000)liveSync()});REAL=canReal();tick();drawScene();renderAll();bootGeo();
 setInterval(()=>{drawScene();if(tick())renderAll();else{renderHUD();if(P.open)$('#ptime').textContent=clock(new Date())}},30000);
 connect()}
 async function connect(){try{if(!window.claude||!window.claude.use)return;const[db,user]=await Promise.all([claude.use('db'),claude.use('user')]);if(!db||!user)return;const uid=await user.id();if(!uid)return;
