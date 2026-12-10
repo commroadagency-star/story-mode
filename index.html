@@ -845,7 +845,7 @@ return head('Missions','<button class="add" data-act="newm">+ New</button>')+`<h
 if(a==='wallet')return head('Wallet')+walletHTML();
 if(a==='handler')return handlerHTML();
 if(a==='goals')return goalsHTML();
-if(a==='settings')return head('Settings')+`<div class="fb" style="margin-bottom:10px"><button data-act="togsnd">Sounds: ${FX.on?'On':'Off'}</button><button data-act="toghap">Vibration: ${FX.hap?'On':'Off'}</button></div><p class="note">If your iPhone's silent switch is on, you won't hear sounds. Taps you can feel depend on your iPhone's version.</p>`+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
+if(a==='settings')return head('Settings')+`<div class="fb" style="margin-bottom:8px"><button data-act="togsnd">Sounds: ${FX.on?'On':'Off'}</button><button data-act="testsnd">Test sound</button></div><div class="fb" style="margin-bottom:8px"><button data-act="togsilent">Play on silent mode: ${lsg('sm-silent')==='on'?'On':'Off'}</button><button data-act="toghap">Vibration: ${FX.hap?'On':'Off'}</button></div><p class="note">Your iPhone mutes web sounds when it's on silent. Turn on <b>Play on silent mode</b> to hear them anyway (this can pause music you're playing). Newer iPhone updates block vibration from websites, so you may not feel taps.</p>`+`<p class="note"><b style="color:#fff">Save:</b> ${synced?'synced to your Claude account.':'saved on this device.'}</p>
 <ul class="note"><li>Stars are your heat: one for each overdue mission and each stat you've skipped for 2+ days.</li><li>Daily missions reset at midnight and text you in the morning.</li><li>Pink pin is story, black and pink is optional, purple is side.</li></ul>
 <h4>Move your save</h4><p class="note">Copy your save code here, then paste it into Load save on the new site.</p>
 <div class="fb"><button data-act="export">Copy save code</button></div>${P.code?`<textarea class="code" id="savecode" readonly aria-label="Your save code">${esc(P.code)}</textarea>`:''}
@@ -880,7 +880,14 @@ s+=palm(34,820,1,false)+palm(378,820,.78,true);$('#scene').innerHTML=s}
 /* ---------- events ---------- */
 /* ---------- sound + feel (original synth sounds, made on the phone, no files) ---------- */
 const FX={on:lsg('sm-sound')!=='off',hap:lsg('sm-haptic')!=='off',ctx:null,out:null};
-function ac(){try{if(!FX.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;FX.ctx=new C();const comp=FX.ctx.createDynamicsCompressor();comp.connect(FX.ctx.destination);FX.out=FX.ctx.createGain();FX.out.gain.value=.6;FX.out.connect(comp)}if(FX.ctx.state==='suspended')FX.ctx.resume();return FX.ctx}catch(e){return null}}
+function ac(){try{if(FX.ctx&&FX.ctx.state==='closed'){FX.ctx=null}
+if(!FX.ctx){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;FX.ctx=new C();const comp=FX.ctx.createDynamicsCompressor();comp.connect(FX.ctx.destination);FX.out=FX.ctx.createGain();FX.out.gain.value=.6;FX.out.connect(comp);
+const b=FX.ctx.createBuffer(1,1,22050),src=FX.ctx.createBufferSource();src.buffer=b;src.connect(FX.ctx.destination);src.start(0)}
+if(FX.ctx.state!=='running'){const c=FX.ctx;c.resume().catch(()=>{try{c.close()}catch(e){}if(FX.ctx===c)FX.ctx=null})}return FX.ctx}catch(e){FX.ctx=null;return null}}
+function silentMode(){try{if(navigator.audioSession)navigator.audioSession.type=lsg('sm-silent')==='on'?'playback':'auto'}catch(e){}}
+silentMode();
+['touchend','pointerup'].forEach(ev=>document.addEventListener(ev,()=>{if(FX.on)ac()},{passive:true,capture:true}));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&FX.ctx&&FX.ctx.state!=='running'){const c=FX.ctx;c.resume().catch(()=>{try{c.close()}catch(e){}if(FX.ctx===c)FX.ctx=null})}});
 function tone(f,t0,dur,o){o=o||{};const c=ac();if(!c)return;const t=c.currentTime+t0,os=c.createOscillator(),g=c.createGain();os.type=o.type||'sine';os.frequency.setValueAtTime(f,t);if(o.f2)os.frequency.exponentialRampToValueAtTime(o.f2,t+dur);
 g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(o.vol||.2,t+(o.att||.006));g.gain.exponentialRampToValueAtTime(.0001,t+dur);os.connect(g);g.connect(FX.out);os.start(t);os.stop(t+dur+.03)}
 function noise(t0,dur,o){o=o||{};const c=ac();if(!c)return;const n=Math.max(1,Math.floor(c.sampleRate*dur)),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
@@ -957,6 +964,8 @@ else if(a==='flex'){HOME.prof=false;$('#flex').hidden=false;renderFlex();sfx('op
 else if(a==='flexclose'){$('#flex').hidden=true;HOME.prof=false}
 else if(a==='flexmoney'){lss('sm-flexmoney',lsg('sm-flexmoney')==='off'?'':'off');renderFlex()}
 else if(a==='profile'){HOME.prof=!HOME.prof;renderFlex()}
+else if(a==='testsnd'){FX.on=true;lss('sm-sound','');sfx('pass');buzz();renderPhone()}
+else if(a==='togsilent'){lss('sm-silent',lsg('sm-silent')==='on'?'':'on');silentMode();if(FX.ctx){try{FX.ctx.close()}catch(e){}FX.ctx=null}sfx('app');renderPhone()}
 else if(a==='togsnd'){FX.on=!FX.on;lss('sm-sound',FX.on?'':'off');if(FX.on)sfx('app');renderPhone()}
 else if(a==='toghap'){FX.hap=!FX.hap;lss('sm-haptic',FX.hap?'':'off');if(FX.hap)buzz();renderPhone()}
 else if(a==='livenow'){liveSync()}
